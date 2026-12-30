@@ -1,0 +1,103 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile for Meridian cloud sync and wallpaper entitlement status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth user ID matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name shown in the signed-in sync menu.",
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address isolated strictly to the owner document.",
+          "maxLength": 160
+        },
+        "hdUnlocked": {
+          "type": "boolean",
+          "description": "Whether watermark-free HD exports have been unlocked for this account."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "hdUnlocked", "createdAt", "updatedAt"]
+    },
+    "VisionBoard": {
+      "title": "VisionBoard",
+      "description": "User-saved Meridian vision roadmap synced across phone and MacBook devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Vision document ID matching the path segment.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who owns this vision board.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable name for the vision roadmap.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "theme": {
+          "type": "string",
+          "description": "Active Meridian visual theme identifier.",
+          "enum": ["frost", "graphite", "alabaster", "dusk", "eucalyptus", "linen"]
+        },
+        "handle": {
+          "type": "string",
+          "description": "Short personal motto or signature displayed on the wallpaper.",
+          "maxLength": 40
+        },
+        "goals": {
+          "type": "array",
+          "description": "Bounded list of up to 16 goal items (without base64 binary blobs)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["id", "ownerId", "name", "theme", "handle", "goals", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private user profile and entitlement status isolated strictly to the owner."
+    },
+    "/users/{userId}/visions/{visionId}": {
+      "schema": { "$ref": "VisionBoard" },
+      "description": "Owner-private saved Meridian vision roadmaps synced across sessions."
+    }
+  }
+}

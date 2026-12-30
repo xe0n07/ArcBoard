@@ -1,0 +1,6 @@
+{
+  "name": "Fixate",
+  "description": "Turn your goals into tactile pinboard wallpapers for your phone and MacBook.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

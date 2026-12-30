@@ -1,0 +1,238 @@
+import { CheckCircle2 } from 'lucide-react';
+import { NOTE_TINTS, PIN_COLORS } from '../data/presets';
+import type { GoalItem } from '../types';
+import {
+  formatBadgeDate,
+  formatDayMonthUpper,
+  formatShortMonthYear,
+  generateAirportCode,
+} from '../utils/boardLogic';
+
+interface GoalCardProps {
+  goal: GoalItem;
+  isSelected?: boolean;
+  compact?: boolean;
+}
+
+export function GoalCard({ goal, isSelected = false, compact = false }: GoalCardProps) {
+  const pin = PIN_COLORS[goal.pinColor] || PIN_COLORS.brass;
+  const noteTint = NOTE_TINTS[goal.noteTint] || NOTE_TINTS.cream;
+  const selectedRing = isSelected
+    ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-transparent'
+    : '';
+
+  const pushpin = (
+    <span
+      className="pushpin-head pointer-events-none absolute left-1/2 top-1.5 z-20 h-3 w-3 -translate-x-1/2 rounded-full"
+      style={{ background: pin.gradient }}
+      aria-hidden="true"
+    />
+  );
+
+  const reachedBadge = goal.reached ? (
+    <span
+      className="pointer-events-none absolute -right-1.5 -top-1.5 z-30 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-700 text-white shadow-md"
+      aria-label="Achieved"
+    >
+      <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.5} />
+    </span>
+  ) : null;
+
+  if (goal.style === 'boarding') {
+    const code = generateAirportCode(goal.title);
+    return (
+      <div
+        className={`pinned-shadow relative select-none overflow-hidden rounded-[6px] bg-[#fbfaf6] text-zinc-900 ${selectedRing} ${
+          compact ? 'w-[144px]' : 'w-[154px]'
+        }`}
+      >
+        {reachedBadge}
+        {pushpin}
+        <div className="flex items-center justify-between bg-zinc-900 px-2.5 pb-1 pt-2 text-[7px] font-mono font-semibold tracking-wider text-zinc-100">
+          <span>PASS</span>
+          <span className="text-amber-300">{code}</span>
+        </div>
+        <div className="flex items-center gap-2 p-2">
+          {goal.imageUrl && (
+            <img
+              src={goal.imageUrl}
+              alt=""
+              draggable={false}
+              className="h-9 w-9 shrink-0 rounded-[3px] object-cover"
+            />
+          )}
+          <div className="min-w-0 text-left">
+            <div className="truncate font-display text-[12px] font-extrabold uppercase leading-tight tracking-tight">
+              {goal.title}
+            </div>
+            <div className="mt-0.5 truncate font-mono text-[7.5px] font-semibold text-zinc-500 tabular-nums">
+              {formatBadgeDate(goal.date)}
+            </div>
+            {/* Minimal barcode decoration */}
+            <div className="mt-1 flex h-[6px] items-stretch gap-[1.5px] opacity-65">
+              {[2, 1, 3, 1, 2, 1, 1, 3, 1, 2, 1].map((w, i) => (
+                <span key={i} className="bg-zinc-900" style={{ width: `${w}px` }} />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (goal.style === 'poster' && goal.imageUrl) {
+    return (
+      <div
+        className={`pinned-shadow relative select-none overflow-hidden rounded-[4px] bg-zinc-950 text-white ${selectedRing} ${
+          compact ? 'h-[118px] w-[112px]' : 'h-[128px] w-[118px]'
+        }`}
+      >
+        {reachedBadge}
+        {pushpin}
+        <img
+          src={goal.imageUrl}
+          alt=""
+          draggable={false}
+          className="h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 p-2 text-left">
+          <div className="truncate font-display text-[11.5px] font-bold leading-tight text-white">
+            {goal.title}
+          </div>
+          <div className="mt-0.5 font-mono text-[7.5px] uppercase tracking-wider text-zinc-200/85 tabular-nums">
+            {formatShortMonthYear(goal.date)}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (goal.style === 'bib') {
+    const { day, month } = formatDayMonthUpper(goal.date);
+    return (
+      <div
+        className={`pinned-shadow relative select-none overflow-hidden rounded-[4px] bg-[#fbfaf6] text-zinc-900 ${selectedRing} ${
+          compact ? 'w-[122px]' : 'w-[128px]'
+        }`}
+      >
+        {reachedBadge}
+        {pushpin}
+        <div className="relative h-[42px] overflow-hidden bg-zinc-900">
+          {goal.imageUrl && (
+            <img
+              src={goal.imageUrl}
+              alt=""
+              draggable={false}
+              className="h-full w-full object-cover opacity-75"
+            />
+          )}
+          <div className="absolute inset-0 bg-black/30" />
+          <div className="absolute inset-x-0 bottom-1 truncate px-2 text-center font-display text-[10px] font-extrabold uppercase tracking-wider text-white">
+            {goal.title}
+          </div>
+        </div>
+        <div className="px-2 pb-2 pt-1.5 text-center">
+          <div className="font-display text-[22px] font-extrabold leading-none tracking-tight tabular-nums">
+            {day} {month}
+          </div>
+          {goal.subtitle && (
+            <div className="mt-0.5 truncate font-mono text-[7px] font-semibold uppercase tracking-wider text-zinc-500">
+              {goal.subtitle}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (goal.style === 'plaque') {
+    return (
+      <div
+        className={`pinned-shadow relative select-none rounded-[5px] bg-[#f2efe6] p-1.5 text-zinc-900 ${selectedRing} ${
+          compact ? 'w-[130px]' : 'w-[138px]'
+        }`}
+      >
+        {reachedBadge}
+        {pushpin}
+        <div className="rounded-[3px] border border-zinc-900/20 px-2.5 pb-2 pt-3 text-left">
+          <div className="truncate font-mono text-[7.5px] font-semibold uppercase tracking-wider text-zinc-500">
+            {goal.title}
+          </div>
+          <div className="mt-1 truncate font-display text-[20px] font-extrabold leading-none tracking-tight text-zinc-900 tabular-nums">
+            {goal.metric || formatShortMonthYear(goal.date)}
+          </div>
+          <div className="mt-1 truncate font-mono text-[7px] font-medium uppercase tracking-wider text-zinc-500">
+            {goal.subtitle || formatBadgeDate(goal.date)}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (goal.style === 'note') {
+    return (
+      <div
+        className={`pinned-shadow relative select-none rounded-[3px] px-2.5 pb-2.5 pt-5 text-center ${selectedRing} ${
+          compact ? 'w-[116px]' : 'w-[122px]'
+        }`}
+        style={{ backgroundColor: noteTint.bg, color: noteTint.ink }}
+      >
+        {reachedBadge}
+        {pushpin}
+        <div
+          className="text-[18px] font-bold leading-[1.05]"
+          style={{ fontFamily: 'var(--font-hand)' }}
+        >
+          {goal.title}
+        </div>
+        {goal.subtitle && (
+          <div
+            className="mt-1 text-[11px] font-semibold leading-tight opacity-85"
+            style={{ fontFamily: 'var(--font-hand)' }}
+          >
+            {goal.subtitle}
+          </div>
+        )}
+        <div
+          className="mx-auto mt-1.5 h-px w-10"
+          style={{ backgroundColor: noteTint.rule }}
+        />
+        <div className="mt-1 font-mono text-[7px] font-semibold uppercase tracking-wider opacity-75 tabular-nums">
+          {formatShortMonthYear(goal.date)}
+        </div>
+      </div>
+    );
+  }
+
+  // Default: Polaroid print
+  return (
+    <div
+      className={`pinned-shadow relative select-none rounded-[3px] bg-[#fbfaf6] p-1.5 pb-2 text-center text-zinc-900 ${selectedRing} ${
+        compact ? 'w-[112px]' : 'w-[118px]'
+      }`}
+    >
+      {reachedBadge}
+      {pushpin}
+      <div className={`overflow-hidden bg-zinc-200 ${compact ? 'h-[80px]' : 'h-[86px]'}`}>
+        {goal.imageUrl ? (
+          <img
+            src={goal.imageUrl}
+            alt=""
+            draggable={false}
+            className="h-full w-full object-cover"
+          />
+        ) : null}
+      </div>
+      <div
+        className="mt-1 truncate text-[15px] font-bold leading-none text-zinc-900"
+        style={{ fontFamily: 'var(--font-hand)' }}
+      >
+        {goal.title}
+      </div>
+      <div className="mt-0.5 font-mono text-[7px] font-semibold uppercase tracking-wider text-zinc-500 tabular-nums">
+        {formatShortMonthYear(goal.date)}
+      </div>
+    </div>
+  );
+}
