@@ -28,7 +28,14 @@ export function GoalCard({ goal, isSelected = false, compact = false }: GoalCard
     />
   );
 
-  const reachedBadge = null;
+  const reachedBadge = goal.reached ? (
+    <span
+      className="goal-reached-stamp pointer-events-none absolute right-1.5 top-2 z-30 rounded-[2px] border-[1.5px] border-emerald-800 bg-white/90 px-1.5 py-[1px] font-mono text-[6.5px] font-extrabold uppercase tracking-[0.14em] text-emerald-900 shadow-sm"
+      style={{ transform: 'rotate(-8deg)' }}
+    >
+      Reached
+    </span>
+  ) : null;
 
   if (goal.style === 'boarding') {
     const code = generateAirportCode(goal.title);

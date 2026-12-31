@@ -1,20 +1,27 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+  --font-serif: "Playfair Display", Georgia, Cambria, serif;
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --font-hand: "Caveat", cursive;
-  --color-ink: #0a0a0b;
-  --color-ink-muted: #52525b;
+  --color-ink: #141312;
+  --color-ink-muted: #5c5750;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
     font-family: var(--font-sans);
-    color: var(--color-ink);
-    background-color: #f5f5f3;
+    color: #141312;
+    background-color: #f5f4f0;
+  }
+
+  html.dark {
+    color: #f3f1ec;
+    background-color: #121110;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -22,10 +29,132 @@
   }
 }
 
+/* Zero-lag native CSS 3D cursors on fine-pointer desktops only; normal cursor on touch */
 @media (pointer: fine) {
-  .custom-cursor-active,
-  .custom-cursor-active * {
-    cursor: none !important;
+  body {
+    cursor: var(--cur-default, default);
+  }
+  a, button, [role="button"], select, label[for], label:has(input[type="file"]) {
+    cursor: var(--cur-pointer, pointer);
+  }
+  input[type="text"], input[type="date"], textarea {
+    cursor: var(--cur-text, text);
+  }
+  .cursor-pin-drag {
+    cursor: var(--cur-drag, grab);
+  }
+  .cursor-pin-drag:active {
+    cursor: var(--cur-dragging, grabbing);
+  }
+  .cursor-pin-resize {
+    cursor: var(--cur-resize, nwse-resize);
+  }
+  .cursor-pin-rotate {
+    cursor: var(--cur-rotate, alias);
+  }
+  .cursor-app-loading, .cursor-app-loading * {
+    cursor: var(--cur-loading, wait) !important;
+  }
+  .cursor-app-success {
+    cursor: var(--cur-success, default);
+  }
+}
+
+/* Tiny click-only radial burst (compositor-only, zero lag) */
+@keyframes clickBurstAnim {
+  0% {
+    transform: translate(-50%, -50%) scale(0.35);
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.9);
+    opacity: 0;
+  }
+}
+
+.click-burst-ring {
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  border-radius: 9999px;
+  border: 1.5px solid #0a0a0b;
+  background: rgba(255, 255, 255, 0.25);
+  animation: clickBurstAnim 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+html.dark .click-burst-ring {
+  border-color: #f3f1ec;
+}
+
+/* Gentle bounce when an item drops onto the board */
+@keyframes pinDropBounce {
+  0% {
+    opacity: 0;
+    filter: brightness(1.06);
+  }
+  55% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.pin-drop-enter {
+  animation: pinDropBounce 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Torn-paper scrapbook aesthetic */
+.scrapbook-paper {
+  background-color: #f1ece2;
+  background-image:
+    radial-gradient(rgba(82, 68, 52, 0.05) 1px, transparent 1px),
+    linear-gradient(160deg, #f5f0e7 0%, #eae2d4 100%);
+  background-size: 16px 16px, 100% 100%;
+}
+
+.torn-edge {
+  clip-path: polygon(
+    0% 2%, 7% 0%, 15% 3%, 23% 1%, 32% 3%, 41% 0%, 50% 2%, 59% 0%, 68% 3%, 77% 1%, 86% 2%, 94% 0%, 100% 3%,
+    99% 18%, 100% 34%, 98% 52%, 100% 69%, 99% 85%, 100% 97%,
+    92% 100%, 84% 97%, 75% 100%, 65% 98%, 55% 100%, 44% 97%, 35% 100%, 24% 98%, 15% 100%, 6% 98%, 0% 99%,
+    1% 83%, 0% 65%, 2% 48%, 0% 31%, 1% 14%
+  );
+}
+
+.washi-tape {
+  background: rgba(235, 224, 198, 0.82);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+/* Gallery Frame warm plaster wall backdrop */
+.gallery-wall-bg {
+  background-color: #e9e4dc;
+  background-image:
+    radial-gradient(70% 55% at 50% 18%, rgba(255, 255, 255, 0.45) 0%, transparent 72%),
+    linear-gradient(180deg, #ede9e2 0%, #dcd6cc 100%);
+}
+
+/* Goal reached ink stamp */
+.goal-reached-stamp {
+  border: 1.5px solid #065f46;
+  color: #064e3b;
+  background: rgba(250, 248, 242, 0.92);
+  letter-spacing: 0.12em;
+  transform: rotate(-8deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .click-burst-ring,
+  .pin-drop-enter,
+  .hero-float-laptop,
+  .hero-float-phone,
+  .cta-attention-hop,
+  .float-open-studio-bounce {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
@@ -34,31 +163,52 @@
   font-family: var(--font-display);
   font-weight: 800;
   letter-spacing: -0.055em;
-  color: #0a0a0b;
+  color: #141312;
+}
+
+html.dark .brand-wordmark {
+  color: #f3f1ec;
 }
 
 .brand-wordmark-accent {
   font-family: var(--font-display);
   font-weight: 800;
   letter-spacing: -0.055em;
-  color: #71717a;
+  color: #78716c;
 }
 
-/* Pure gallery monochrome atmosphere (zero blue) */
+html.dark .brand-wordmark-accent {
+  color: #a8a29e;
+}
+
+/* Warm gallery atmosphere (light & dark modes) */
 .arcboard-atmosphere {
-  background-color: #f5f5f3;
+  background-color: #f5f4f0;
   background-image:
-    radial-gradient(55% 44% at 10% 2%, rgba(0, 0, 0, 0.035) 0%, transparent 62%),
-    radial-gradient(48% 42% at 92% 8%, rgba(0, 0, 0, 0.04) 0%, transparent 60%),
+    radial-gradient(55% 44% at 10% 2%, rgba(0, 0, 0, 0.03) 0%, transparent 62%),
+    radial-gradient(48% 42% at 92% 8%, rgba(0, 0, 0, 0.035) 0%, transparent 60%),
     radial-gradient(58% 48% at 50% 54%, rgba(255, 255, 255, 0.85) 0%, transparent 72%);
+}
+
+html.dark .arcboard-atmosphere {
+  background-color: #121110;
+  background-image:
+    radial-gradient(55% 44% at 10% 2%, rgba(255, 245, 232, 0.04) 0%, transparent 62%),
+    radial-gradient(48% 42% at 92% 8%, rgba(255, 245, 232, 0.03) 0%, transparent 60%);
 }
 
 /* Crisp architectural hairline grid backdrop */
 .yc-grid-backdrop {
   background-image:
-    linear-gradient(to right, rgba(10, 10, 11, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(10, 10, 11, 0.04) 1px, transparent 1px);
+    linear-gradient(to right, rgba(20, 19, 18, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 19, 18, 0.04) 1px, transparent 1px);
   background-size: 56px 56px;
+}
+
+html.dark .yc-grid-backdrop {
+  background-image:
+    linear-gradient(to right, rgba(243, 241, 236, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(243, 241, 236, 0.045) 1px, transparent 1px);
 }
 
 /* Clean monochrome frosted glass panels */
@@ -80,10 +230,15 @@
 }
 
 .glass-nav {
-  background: rgba(245, 245, 243, 0.88);
+  background: rgba(245, 244, 240, 0.9);
   backdrop-filter: blur(20px) saturate(110%);
   -webkit-backdrop-filter: blur(20px) saturate(110%);
-  border-bottom: 1px solid rgba(10, 10, 11, 0.08);
+  border-bottom: 1px solid rgba(20, 19, 18, 0.09);
+}
+
+html.dark .glass-nav {
+  background: rgba(18, 17, 16, 0.9);
+  border-bottom: 1px solid rgba(243, 241, 236, 0.1);
 }
 
 .no-scrollbar::-webkit-scrollbar {

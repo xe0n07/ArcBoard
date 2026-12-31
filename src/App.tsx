@@ -8,23 +8,30 @@ import {
   Instagram,
   Laptop,
   LayoutGrid,
+  Moon,
+  Redo2,
   Share2,
   Shuffle,
   Smartphone,
   Sparkles,
+  Sun,
   Type,
+  Undo2,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BoardCanvas } from './components/BoardCanvas';
-import { FuturisticCursor } from './components/FuturisticCursor';
+import { ClickBurstLayer } from './components/ClickBurstLayer';
 import { GoalEditorPanel } from './components/GoalEditorPanel';
 import { OnboardingWizard } from './components/OnboardingWizard';
-import { ShareModal } from './components/ShareModal';
+import { ShareModal, type ShareTab } from './components/ShareModal';
 import { ShowcaseSection } from './components/ShowcaseSection';
-import { DEFAULT_GOALS, THEMES, THEME_MAP } from './data/presets';
+import { BOARD_STYLES, DEFAULT_GOALS, THEMES, THEME_MAP } from './data/presets';
 import { trackEvent } from './lib/analytics';
 import type {
   BoardState,
+  BoardStyleId,
   BoardThemeId,
   BoardTitleStyle,
   DeviceTarget,
@@ -40,16 +47,38 @@ import {
   downloadShareGraphic,
   downloadWallpaper,
 } from './utils/canvasExporter';
+import { CURSOR_CSS_VARS } from './utils/cursorAssets';
+import {
+  loadSoundPreference,
+  playPinDropSound,
+  playSoftClick,
+  playStampSound,
+  saveSoundPreference,
+} from './utils/sounds';
 
 const STORAGE_KEY = 'arcboard_state_v2';
+const UI_MODE_KEY = 'arcboard_ui_mode_v1';
+const MAX_HISTORY = 40;
 
 const DEFAULT_BOARD: BoardState = {
   title: 'LOCK IN',
+  year: '2027',
   showTitle: true,
   titleStyle: 'plate',
+  boardStyle: 'pinboard',
   theme: 'drafting_white',
+  revealDate: '2027-12-31',
   goals: DEFAULT_GOALS,
 };
+
+function isValidBoardStyle(value: unknown): value is BoardStyleId {
+  return (
+    value === 'pinboard' ||
+    value === 'gallery_frame' ||
+    value === 'mood_wall' ||
+    value === 'scrapbook'
+  );
+}
 
 function loadLocalBoard(): BoardState {
   try {
@@ -61,19 +90,41 @@ function loadLocalBoard(): BoardState {
       parsed.titleStyle === 'clean' || parsed.titleStyle === 'bold' || parsed.titleStyle === 'plate'
         ? parsed.titleStyle
         : 'plate';
+    const boardStyle: BoardStyleId = isValidBoardStyle(parsed.boardStyle)
+      ? parsed.boardStyle
+      : 'pinboard';
     const loadedGoals =
       Array.isArray(parsed.goals) && parsed.goals.length > 0
         ? stripEphemeralImages(parsed.goals)
         : DEFAULT_GOALS;
     return {
       title: typeof parsed.title === 'string' ? sanitizeBoardTitle(parsed.title) : 'LOCK IN',
+      year:
+        typeof parsed.year === 'string' && parsed.year.trim().length > 0
+          ? parsed.year.trim().slice(0, 8)
+          : '2027',
       showTitle: typeof parsed.showTitle === 'boolean' ? parsed.showTitle : true,
       titleStyle,
+      boardStyle,
       theme,
+      revealDate:
+        typeof parsed.revealDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.revealDate)
+          ? parsed.revealDate
+          : '2027-12-31',
+      blurredSnapshot:
+        typeof parsed.blurredSnapshot === 'string' ? parsed.blurredSnapshot : undefined,
       goals: loadedGoals,
     };
   } catch {
     return DEFAULT_BOARD;
+  }
+}
+
+function loadInitialDarkMode(): boolean {
+  try {
+    return localStorage.getItem(UI_MODE_KEY) === 'dark';
+  } catch {
+    return false;
   }
 }
 
@@ -83,7 +134,7 @@ function BrandWordmark({ size = 'md' }: { size?: 'sm' | 'md' }) {
     <span className={`${sizeClass} inline-flex items-baseline leading-none select-none`}>
       <span className="brand-wordmark">Arc</span>
       <span className="brand-wordmark-accent">Board</span>
-      <span className="ml-[2px] inline-block h-[0.22em] w-[0.22em] rounded-full bg-zinc-950" />
+      <span className="ml-[2px] inline-block h-[0.22em] w-[0.22em] rounded-full bg-zinc-950 dark:bg-[#f5f2ec]" />
     </span>
   );
 }
@@ -96,17 +147,122 @@ function XGlyph({ className = 'h-3.5 w-3.5' }: { className?: string }) {
   );
 }
 
+const FAQ_ITEMS = [
+  {
+    q: 'Are my photos uploaded to a server?',
+    a: 'No. Photos you upload stay inside your browser storage on your device. Auto-fetched web photos load only in memory and clear on refresh.',
+  },
+  {
+    q: 'Is ArcBoard really free with no watermark?',
+    a: 'Yes. Every phone wallpaper (1206 × 2622), Laptop HD wallpaper (2560 × 1440), blurred teaser, social graphic, and printable A4 PDF exports free with no watermark and no sign-up.',
+  },
+  {
+    q: 'Will switching board styles delete my goals?',
+    a: 'Never. Switching between Pinboard, Gallery Frame, Mood Wall, and Scrapbook keeps all your goals, target dates, photos, notes, and reached stamps intact.',
+  },
+  {
+    q: 'How safe is the Share blurred teaser?',
+    a: 'Before applying the paint-brush smear, frosted glass veil, or pixel mosaic, ArcBoard mathematically downscales your board to a tiny grid so text, numbers, and faces cannot be recovered.',
+  },
+  {
+    q: 'How do I remember to reveal my board later?',
+    a: 'Pick your reveal date inside Share blurred and click Add reminder to download a standard .ics calendar event for Apple Calendar, Google Calendar, or Outlook.',
+  },
+];
+
 export default function App() {
   const [board, setBoard] = useState<BoardState>(loadLocalBoard);
+  const [past, setPast] = useState<BoardState[]>([]);
+  const [future, setFuture] = useState<BoardState[]>([]);
+  const [isDark, setIsDark] = useState<boolean>(loadInitialDarkMode);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(loadSoundPreference);
   const [studioView, setStudioView] = useState<StudioViewMode>('dual');
   const [activeDevice, setActiveDevice] = useState<DeviceTarget>('laptop');
   const [previewMode, setPreviewMode] = useState<PreviewMode>('lock');
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(DEFAULT_GOALS[0]?.id || null);
   const [layoutSeed, setLayoutSeed] = useState(0);
   const [isShareOpen, setIsShareOpen] = useState(false);
+  const [shareInitialTab, setShareInitialTab] = useState<ShareTab>('blur');
   const [busyExport, setBusyExport] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [showFloatingStudioCta, setShowFloatingStudioCta] = useState(true);
+  const lastDragCommitRef = useRef<number>(0);
+
+  // Inject zero-lag native 3D CSS cursor assets on fine-pointer desktop devices only
+  useEffect(() => {
+    const finePointer = window.matchMedia?.('(pointer: fine)').matches;
+    if (!finePointer) return;
+    const rootStyle = document.documentElement.style;
+    Object.entries(CURSOR_CSS_VARS).forEach(([key, value]) => {
+      rootStyle.setProperty(key, value);
+    });
+  }, []);
+
+  // Warm light / dark mode sync
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      localStorage.setItem(UI_MODE_KEY, isDark ? 'dark' : 'light');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [isDark]);
+
+  // Helper to commit an undoable board change
+  const commitBoard = useCallback((updater: (prev: BoardState) => BoardState) => {
+    setBoard((prev) => {
+      const next = updater(prev);
+      if (next === prev) return prev;
+      setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), prev]);
+      setFuture([]);
+      return next;
+    });
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    setPast((prevPast) => {
+      if (prevPast.length === 0) return prevPast;
+      const previous = prevPast[prevPast.length - 1];
+      setBoard((current) => {
+        setFuture((f) => [current, ...f.slice(0, MAX_HISTORY - 1)]);
+        return previous;
+      });
+      playSoftClick(soundEnabled);
+      return prevPast.slice(0, -1);
+    });
+  }, [soundEnabled]);
+
+  const handleRedo = useCallback(() => {
+    setFuture((prevFuture) => {
+      if (prevFuture.length === 0) return prevFuture;
+      const next = prevFuture[0];
+      setBoard((current) => {
+        setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), current]);
+        return next;
+      });
+      playSoftClick(soundEnabled);
+      return prevFuture.slice(1);
+    });
+  }, [soundEnabled]);
+
+  // Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          handleRedo();
+        } else {
+          handleUndo();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleUndo, handleRedo]);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -120,13 +276,16 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Hide the bottom-center floating Open studio button once user scrolls into Studio
+  // Hide the bottom-center floating Open studio button before it ever overlaps section 01/02
   useEffect(() => {
     const onScroll = () => {
-      const studioEl = document.getElementById('studio');
-      if (!studioEl) return;
-      const rect = studioEl.getBoundingClientRect();
-      setShowFloatingStudioCta(rect.top > window.innerHeight * 0.45);
+      const quickBuildEl = document.getElementById('quick-build');
+      if (!quickBuildEl) {
+        setShowFloatingStudioCta(window.scrollY < 320);
+        return;
+      }
+      const rect = quickBuildEl.getBoundingClientRect();
+      setShowFloatingStudioCta(rect.top > window.innerHeight * 0.88);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -150,41 +309,64 @@ export default function App() {
     }
   }, [board]);
 
+  const toggleSound = () => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      saveSoundPreference(next);
+      if (next) playSoftClick(true);
+      showToast(next ? 'Soft sounds enabled' : 'Sounds muted');
+      return next;
+    });
+  };
+
   const setTheme = (theme: BoardThemeId) => {
-    setBoard((prev) => ({ ...prev, theme }));
+    commitBoard((prev) => ({ ...prev, theme }));
+    playSoftClick(soundEnabled);
     void trackEvent('theme_change', { theme, detail: THEME_MAP[theme]?.label });
   };
 
+  const setBoardStyle = (boardStyle: BoardStyleId) => {
+    commitBoard((prev) => ({ ...prev, boardStyle }));
+    playSoftClick(soundEnabled);
+    void trackEvent('theme_change', { theme: board.theme, detail: `style_${boardStyle}` });
+  };
+
   const handleAddGoal = (goal: GoalItem) => {
-    setBoard((prev) => {
+    commitBoard((prev) => {
       const nextGoals = [...prev.goals, goal];
-      // Reflow automatically when crossing from the 6-card grid into the compact 2x4 / 4x2 grid
-      // so the new 7th pin never lands on top of an existing card.
       const layoutGoals =
         prev.goals.length <= 6 && nextGoals.length > 6
           ? applyAutoLayout(nextGoals, 'both')
           : nextGoals;
       return { ...prev, goals: layoutGoals };
     });
-    showToast(`Pinned "${goal.title}"`);
+    playPinDropSound(soundEnabled);
+    showToast(`Added "${goal.title}"`);
   };
 
   const handleUpdateGoal = (id: string, patch: Partial<GoalItem>) => {
-    setBoard((prev) => ({
+    commitBoard((prev) => ({
       ...prev,
       goals: prev.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)),
     }));
   };
 
   const handleDeleteGoal = (id: string) => {
-    setBoard((prev) => ({
+    commitBoard((prev) => ({
       ...prev,
       goals: prev.goals.filter((g) => g.id !== id),
     }));
     if (selectedGoalId === id) setSelectedGoalId(null);
+    playSoftClick(soundEnabled);
   };
 
   const handleUpdatePlacement = (id: string, device: DeviceTarget, next: ItemPlacement) => {
+    const now = Date.now();
+    if (now - lastDragCommitRef.current > 450) {
+      setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), board]);
+      setFuture([]);
+      lastDragCommitRef.current = now;
+    }
     setBoard((prev) => ({
       ...prev,
       goals: prev.goals.map((g) => (g.id === id ? { ...g, [device]: next } : g)),
@@ -192,7 +374,7 @@ export default function App() {
   };
 
   const handleBringToFront = (id: string, device: DeviceTarget) => {
-    setBoard((prev) => {
+    commitBoard((prev) => {
       const maxZ = prev.goals.reduce((m, g) => Math.max(m, g[device].zIndex), 1);
       return {
         ...prev,
@@ -206,7 +388,7 @@ export default function App() {
   const handleShuffleLayout = () => {
     const nextSeed = layoutSeed + 1;
     setLayoutSeed(nextSeed);
-    setBoard((prev) => ({
+    commitBoard((prev) => ({
       ...prev,
       goals: applyAutoLayout(
         prev.goals,
@@ -214,42 +396,50 @@ export default function App() {
         nextSeed
       ),
     }));
+    playPinDropSound(soundEnabled);
     showToast('Rebalanced pins');
   };
 
   const handleUseTemplate = (tpl: ShowcaseTemplate) => {
-    setBoard({
+    commitBoard((prev) => ({
+      ...prev,
       title: tpl.boardTitle,
       showTitle: true,
       titleStyle: 'plate',
+      boardStyle: tpl.boardStyle,
       theme: tpl.theme,
       goals: tpl.goals,
-    });
+    }));
     setSelectedGoalId(tpl.goals[0]?.id || null);
-    void trackEvent('template_load', { theme: tpl.theme, detail: tpl.title });
+    playPinDropSound(soundEnabled);
+    void trackEvent('template_load', { theme: tpl.theme, detail: `${tpl.boardStyle}_${tpl.title}` });
     document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth' });
     showToast(`Loaded "${tpl.title}"`);
   };
 
   const handleOnboardingGenerate = (payload: {
     title: string;
+    boardStyle: BoardStyleId;
     theme: BoardThemeId;
     goals: GoalItem[];
   }) => {
-    setBoard({
+    commitBoard((prev) => ({
+      ...prev,
       title: payload.title,
       showTitle: true,
       titleStyle: 'plate',
+      boardStyle: payload.boardStyle,
       theme: payload.theme,
       goals: payload.goals,
-    });
+    }));
     setSelectedGoalId(payload.goals[0]?.id || null);
+    playPinDropSound(soundEnabled);
     void trackEvent('wizard_generate', {
       theme: payload.theme,
-      detail: `${payload.goals.length} goals`,
+      detail: `${payload.boardStyle}_${payload.goals.length}goals`,
     });
     document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth' });
-    showToast('Your ArcBoard is ready. Download free HD or PDF below.');
+    showToast('Your ArcBoard is ready. Download free HD or share blurred below.');
   };
 
   const handleExportDevice = async (device: DeviceTarget) => {
@@ -258,7 +448,7 @@ export default function App() {
       const filename = await downloadWallpaper(board, device);
       void trackEvent(device === 'mobile' ? 'download_phone' : 'download_laptop', {
         theme: board.theme,
-        detail: `${board.goals.length} pins`,
+        detail: `${board.boardStyle}_${board.goals.length}`,
       });
       showToast(`Downloaded ${filename}`);
     } catch {
@@ -274,7 +464,7 @@ export default function App() {
       const filename = await downloadShareGraphic(board, format);
       void trackEvent(format === 'ig_story' ? 'download_ig_story' : 'download_x_post', {
         theme: board.theme,
-        detail: format,
+        detail: `${board.boardStyle}_${format}`,
       });
       showToast(`Downloaded ${filename}`);
     } catch {
@@ -290,7 +480,7 @@ export default function App() {
       const filename = await downloadBoardPdf(board, 'landscape');
       void trackEvent('download_pdf', {
         theme: board.theme,
-        detail: 'landscape',
+        detail: `${board.boardStyle}_landscape`,
       });
       showToast(`Downloaded ${filename}`);
     } catch {
@@ -300,11 +490,18 @@ export default function App() {
     }
   };
 
+  const openShareModal = (tab: ShareTab) => {
+    setShareInitialTab(tab);
+    setIsShareOpen(true);
+    void trackEvent('share_open', { theme: board.theme, detail: tab });
+  };
+
   const activeTheme = THEME_MAP[board.theme];
+  const activeBoardStyle = BOARD_STYLES.find((s) => s.id === board.boardStyle) || BOARD_STYLES[0];
 
   return (
-    <div className="arcboard-atmosphere min-h-screen overflow-x-hidden text-zinc-950">
-      <FuturisticCursor />
+    <div className="arcboard-atmosphere min-h-screen overflow-x-hidden text-zinc-950 transition-colors dark:text-[#f5f2ec]">
+      <ClickBurstLayer />
 
       {/* Full-width minimalist header */}
       <header className="glass-nav sticky top-0 z-40 w-full">
@@ -313,28 +510,47 @@ export default function App() {
             <BrandWordmark />
           </a>
 
-          <nav className="hidden items-center gap-8 md:flex" aria-label="Primary navigation">
-            <a href="#quick-build" className="whitespace-nowrap text-sm font-medium text-zinc-600 transition hover:text-zinc-950">
+          <nav className="hidden items-center gap-7 md:flex" aria-label="Primary navigation">
+            <a href="#quick-build" className="whitespace-nowrap text-sm font-medium text-zinc-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
               Quick build
             </a>
-            <a href="#studio" className="whitespace-nowrap text-sm font-medium text-zinc-600 transition hover:text-zinc-950">
+            <a href="#studio" className="whitespace-nowrap text-sm font-medium text-zinc-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
               Studio
             </a>
-            <a href="#gallery" className="whitespace-nowrap text-sm font-medium text-zinc-600 transition hover:text-zinc-950">
-              Gallery
+            <a href="#gallery" className="whitespace-nowrap text-sm font-medium text-zinc-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
+              Starters
             </a>
-            <a href="#formats" className="whitespace-nowrap text-sm font-medium text-zinc-600 transition hover:text-zinc-950">
-              Formats
+            <a href="#faq" className="whitespace-nowrap text-sm font-medium text-zinc-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
+              FAQ
             </a>
           </nav>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-label={soundEnabled ? 'Mute sounds' : 'Enable soft sounds'}
+              title={soundEnabled ? 'Sounds on' : 'Sounds off'}
+              className="flex h-9 w-9 items-center justify-center border border-zinc-950/12 bg-white/70 text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950 dark:border-zinc-700 dark:bg-[#1f1d1a]/80 dark:text-zinc-300 dark:hover:border-[#f5f2ec] dark:hover:text-white"
+            >
+              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsDark((prev) => !prev)}
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={isDark ? 'Light mode' : 'Warm dark mode'}
+              className="flex h-9 w-9 items-center justify-center border border-zinc-950/12 bg-white/70 text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950 dark:border-zinc-700 dark:bg-[#1f1d1a]/80 dark:text-zinc-300 dark:hover:border-[#f5f2ec] dark:hover:text-white"
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
             <a
               href="#studio"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap bg-zinc-950 px-4 py-2 text-xs font-bold text-white transition hover:bg-zinc-800"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap bg-zinc-950 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-zinc-800 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white sm:px-4"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>Download HD</span>
+              <span className="hidden sm:inline">Download HD</span>
+              <span className="sm:hidden">Studio</span>
             </a>
           </div>
         </div>
@@ -342,64 +558,111 @@ export default function App() {
 
       <main>
         {/* Full-width Hero */}
-        <section className="yc-grid-backdrop relative w-full overflow-x-clip px-5 pb-20 pt-12 sm:px-8 lg:px-12 xl:px-16 lg:pb-28 lg:pt-16">
+        <section className="yc-grid-backdrop relative w-full overflow-x-clip px-5 pb-20 pt-12 sm:px-8 lg:px-12 xl:px-16 lg:pb-24 lg:pt-14">
           <div className="grid w-full items-center gap-12 lg:grid-cols-12 lg:gap-10">
             <div className="enter-rise max-w-2xl min-w-0 lg:col-span-5">
-              <h1 className="font-display text-4xl font-extrabold leading-[0.98] tracking-[-0.04em] text-zinc-950 sm:text-6xl lg:text-[4.25rem]">
+              <h1 className="font-display text-4xl font-extrabold leading-[0.98] tracking-[-0.04em] text-zinc-950 dark:text-[#f5f2ec] sm:text-6xl lg:text-[4.25rem]">
                 See the year you&apos;re building.
               </h1>
 
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-zinc-600 sm:text-lg">
-                Map your ambitions into calm, tactile pinboard wallpapers for your phone and laptop.
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-lg">
+                Turn your goals into calm pinboards, gallery frames, mood walls, and scrapbooks for your phone and laptop. Free, with no watermark and no sign-up.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              <div className="mt-7 flex flex-wrap items-center gap-2.5">
                 <a
                   href="#quick-build"
-                  className="inline-flex items-center gap-2 whitespace-nowrap bg-zinc-950 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-black/15 transition hover:-translate-y-0.5 hover:bg-zinc-800"
+                  className="inline-flex items-center gap-2 whitespace-nowrap bg-zinc-950 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-black/15 transition hover:-translate-y-0.5 hover:bg-zinc-800 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white"
                 >
                   <Sparkles className="sparkle-icon-loop h-4 w-4" />
                   <span>Build in 2 steps</span>
                 </a>
+                <button
+                  type="button"
+                  onClick={() => openShareModal('blur')}
+                  className="inline-flex items-center gap-2 whitespace-nowrap border border-zinc-950/20 bg-white/85 px-5 py-3.5 text-sm font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-white dark:border-zinc-700 dark:bg-[#1e1c19] dark:text-[#f5f2ec] dark:hover:border-[#f5f2ec]"
+                >
+                  <Share2 className="h-4 w-4" />
+                  <span>Share blurred</span>
+                </button>
               </div>
 
-              {/* 8-surface switcher */}
-              <div className="enter-rise-delay-1 mt-10">
-                <div className="mb-2.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-                  <span>Surface</span>
-                  <span className="text-zinc-300">·</span>
-                  <span className="font-semibold normal-case tracking-normal text-zinc-900">
-                    {activeTheme.label}
+              {/* Board style switcher in hero */}
+              <div className="enter-rise-delay-1 mt-9">
+                <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500 dark:text-zinc-400">
+                  <span>Layout</span>
+                  <span className="text-zinc-300 dark:text-zinc-600">·</span>
+                  <span className="font-semibold normal-case tracking-normal text-zinc-900 dark:text-[#f5f2ec]">
+                    {activeBoardStyle.label}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {THEMES.map((t) => {
-                    const active = board.theme === t.id;
+                <div className="grid grid-cols-2 border border-zinc-950/15 bg-white dark:border-zinc-700 dark:bg-[#1e1c19] sm:inline-flex">
+                  {BOARD_STYLES.map((st, idx) => {
+                    const active = board.boardStyle === st.id;
+                    const borderClasses = [
+                      idx >= 2 ? 'border-t border-zinc-950/12 dark:border-zinc-700 sm:border-t-0' : '',
+                      idx % 2 === 1 ? 'border-l border-zinc-950/12 dark:border-zinc-700' : '',
+                      idx !== 0 ? 'sm:border-l sm:border-zinc-950/12 sm:dark:border-zinc-700' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ');
                     return (
                       <button
-                        key={t.id}
+                        key={st.id}
                         type="button"
-                        onClick={() => setTheme(t.id)}
-                        title={t.label}
-                        aria-label={`Switch surface to ${t.label}`}
-                        className={`flex h-9 w-9 items-center justify-center border transition-all duration-200 ${
+                        onClick={() => setBoardStyle(st.id)}
+                        className={`px-3 py-2.5 text-center text-xs font-semibold transition sm:py-2 ${borderClasses} ${
                           active
-                            ? 'scale-110 border-zinc-950 ring-2 ring-zinc-950/25'
-                            : 'border-black/15 opacity-90 hover:scale-105 hover:opacity-100'
+                            ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
+                            : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-[#2a2723]'
                         }`}
-                        style={{ background: t.swatchGradient }}
                       >
-                        {active && (
-                          <Check
-                            className={`h-4 w-4 ${t.isDark ? 'text-white' : 'text-zinc-950'}`}
-                            strokeWidth={2.6}
-                          />
-                        )}
+                        {st.shortLabel}
                       </button>
                     );
                   })}
                 </div>
               </div>
+
+              {/* Surface switcher */}
+              {board.boardStyle === 'pinboard' && (
+                <div className="enter-rise-delay-1 mt-6">
+                  <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500 dark:text-zinc-400">
+                    <span>Surface</span>
+                    <span className="text-zinc-300 dark:text-zinc-600">·</span>
+                    <span className="font-semibold normal-case tracking-normal text-zinc-900 dark:text-[#f5f2ec]">
+                      {activeTheme.label}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {THEMES.map((t) => {
+                      const active = board.theme === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setTheme(t.id)}
+                          title={t.label}
+                          aria-label={`Switch surface to ${t.label}`}
+                          className={`flex h-9 w-9 items-center justify-center border transition-all duration-200 ${
+                            active
+                              ? 'scale-110 border-zinc-950 ring-2 ring-zinc-950/25 dark:border-[#f5f2ec] dark:ring-white/25'
+                              : 'border-black/15 opacity-90 hover:scale-105 hover:opacity-100 dark:border-white/20'
+                          }`}
+                          style={{ background: t.swatchGradient }}
+                        >
+                          {active && (
+                            <Check
+                              className={`h-4 w-4 ${t.isDark ? 'text-white' : 'text-zinc-950'}`}
+                              strokeWidth={2.6}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Hero Stage: Laptop display + overlapping phone */}
@@ -424,19 +687,22 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-zinc-600">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-zinc-600 dark:text-zinc-400">
                 <div className="inline-flex items-center gap-3">
                   <span className="inline-flex items-center gap-1">
-                    <Laptop className="h-3.5 w-3.5 text-zinc-500" />
+                    <Laptop className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
                     <span className="font-mono tabular-nums">2560 × 1440</span>
                   </span>
-                  <span className="text-zinc-300">·</span>
+                  <span className="text-zinc-300 dark:text-zinc-600">·</span>
                   <span className="inline-flex items-center gap-1">
-                    <Smartphone className="h-3.5 w-3.5 text-zinc-500" />
+                    <Smartphone className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
                     <span className="font-mono tabular-nums">1206 × 2622</span>
                   </span>
                 </div>
-                <span className="font-semibold text-zinc-900">{activeTheme.label}</span>
+                <span className="font-semibold text-zinc-900 dark:text-[#f5f2ec]">
+                  {activeBoardStyle.shortLabel}
+                  {board.boardStyle === 'pinboard' ? ` · ${activeTheme.label}` : ''}
+                </span>
               </div>
             </div>
           </div>
@@ -445,26 +711,54 @@ export default function App() {
         {/* 01 / Guided 2-Step Onboarding Wizard */}
         <OnboardingWizard
           initialTheme={board.theme}
+          initialBoardStyle={board.boardStyle}
           initialTitle={board.title}
           onGenerateBoard={handleOnboardingGenerate}
         />
 
-        {/* 02 / Flat Swiss-Editorial Interactive Pinboard Studio */}
-        <section id="studio" className="w-full bg-[#f5f5f3]">
-          <div className="grid w-full border-b border-zinc-950/12 lg:grid-cols-12">
-            <div className="flex items-start border-b border-zinc-950/10 px-5 py-10 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-12 xl:px-16">
-              <span className="font-mono text-xs font-semibold tracking-[0.14em] text-zinc-500 tabular-nums">
+        {/* 02 / Interactive Vision Board Studio */}
+        <section id="studio" className="w-full bg-[#f5f5f3] dark:bg-[#131210]">
+          <div className="grid w-full border-b border-zinc-950/12 dark:border-zinc-800 lg:grid-cols-12">
+            <div className="flex items-start justify-between border-b border-zinc-950/10 px-5 py-10 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-12 xl:px-16">
+              <span className="font-mono text-xs font-semibold tracking-[0.14em] text-zinc-500 tabular-nums dark:text-zinc-400">
                 02 / STUDIO
               </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={past.length === 0}
+                  aria-label="Undo"
+                  title="Undo (Ctrl+Z)"
+                  className="flex h-8 w-8 items-center justify-center border border-zinc-950/15 bg-white text-zinc-800 transition hover:bg-zinc-950 hover:text-white disabled:opacity-35 dark:border-zinc-700 dark:bg-[#1e1c19] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
+                >
+                  <Undo2 className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRedo}
+                  disabled={future.length === 0}
+                  aria-label="Redo"
+                  title="Redo (Ctrl+Shift+Z)"
+                  className="flex h-8 w-8 items-center justify-center border border-zinc-950/15 bg-white text-zinc-800 transition hover:bg-zinc-950 hover:text-white disabled:opacity-35 dark:border-zinc-700 dark:bg-[#1e1c19] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
+                >
+                  <Redo2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
 
             <div className="flex flex-col justify-between gap-5 px-5 py-10 sm:px-8 lg:col-span-9 lg:px-12 lg:py-12 xl:flex-row xl:items-end xl:px-16">
-              <h2 className="font-display text-3xl font-extrabold leading-[1.02] tracking-[-0.03em] text-zinc-950 sm:text-[2.5rem] whitespace-nowrap">
-                Arrange every pin once.
-              </h2>
+              <div>
+                <h2 className="font-display text-3xl font-extrabold leading-[1.02] tracking-[-0.03em] text-zinc-950 dark:text-[#f5f2ec] sm:text-[2.5rem]">
+                  Build once. Switch styles anytime.
+                </h2>
+                <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                  Autosaved on your device · supports 3 to 30 goals · undo with Ctrl/Cmd+Z
+                </p>
+              </div>
 
               <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap">
-                <div className="inline-flex shrink-0 items-center border border-zinc-950/15 bg-white">
+                <div className="inline-flex shrink-0 items-center border border-zinc-950/15 bg-white dark:border-zinc-700 dark:bg-[#1e1c19]">
                   {(
                     [
                       { id: 'dual', label: 'Dual', icon: LayoutGrid },
@@ -477,11 +771,11 @@ export default function App() {
                       type="button"
                       onClick={() => setStudioView(id)}
                       className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-2 text-xs font-semibold transition ${
-                        idx !== 0 ? 'border-l border-zinc-950/12' : ''
+                        idx !== 0 ? 'border-l border-zinc-950/12 dark:border-zinc-700' : ''
                       } ${
                         studioView === id
-                          ? 'bg-zinc-950 text-white'
-                          : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
+                          ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
+                          : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-[#2a2723]'
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
@@ -490,7 +784,7 @@ export default function App() {
                   ))}
                 </div>
 
-                <div className="inline-flex shrink-0 items-center border border-zinc-950/15 bg-white">
+                <div className="inline-flex shrink-0 items-center border border-zinc-950/15 bg-white dark:border-zinc-700 dark:bg-[#1e1c19]">
                   {(
                     [
                       { id: 'lock', label: 'Lock' },
@@ -503,11 +797,11 @@ export default function App() {
                       type="button"
                       onClick={() => setPreviewMode(item.id)}
                       className={`whitespace-nowrap px-2.5 py-2 text-xs font-semibold transition ${
-                        idx !== 0 ? 'border-l border-zinc-950/12' : ''
+                        idx !== 0 ? 'border-l border-zinc-950/12 dark:border-zinc-700' : ''
                       } ${
                         previewMode === item.id
-                          ? 'bg-zinc-950 text-white'
-                          : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
+                          ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
+                          : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-[#2a2723]'
                       }`}
                     >
                       {item.label}
@@ -515,28 +809,61 @@ export default function App() {
                   ))}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleShuffleLayout}
-                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-zinc-950/15 bg-white px-2.5 py-2 text-xs font-semibold text-zinc-900 transition hover:bg-zinc-950 hover:text-white"
-                >
-                  <Shuffle className="h-3.5 w-3.5" />
-                  <span>Rebalance</span>
-                </button>
+                {board.boardStyle === 'pinboard' && (
+                  <button
+                    type="button"
+                    onClick={handleShuffleLayout}
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-zinc-950/15 bg-white px-2.5 py-2 text-xs font-semibold text-zinc-900 transition hover:bg-zinc-950 hover:text-white dark:border-zinc-700 dark:bg-[#1e1c19] dark:text-[#f5f2ec] dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
+                  >
+                    <Shuffle className="h-3.5 w-3.5" />
+                    <span>Rebalance</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
 
+          {/* Studio board style bar */}
+          <div className="grid grid-cols-2 divide-x divide-y divide-zinc-950/10 border-b border-zinc-950/12 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#1a1816] sm:grid-cols-4 sm:divide-y-0">
+            {BOARD_STYLES.map((st) => {
+              const active = board.boardStyle === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setBoardStyle(st.id)}
+                  className={`flex flex-col items-start gap-0.5 px-5 py-3.5 text-left transition ${
+                    active
+                      ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
+                      : 'text-zinc-900 hover:bg-[#fafaf8] dark:text-zinc-200 dark:hover:bg-[#24211e]'
+                  }`}
+                >
+                  <span className="font-display text-sm font-extrabold">{st.label}</span>
+                  <span
+                    className={`truncate text-[11px] ${
+                      active ? 'text-zinc-300 dark:text-zinc-600' : 'text-zinc-500 dark:text-zinc-400'
+                    }`}
+                  >
+                    {st.description}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="grid w-full items-stretch lg:grid-cols-12">
             {/* Left Canvas & Exports */}
-            <div className="min-w-0 border-b border-zinc-950/12 lg:col-span-7 lg:border-b-0 lg:border-r xl:col-span-8">
-              <div className="border-b border-zinc-950/10 bg-[#ecece8] p-5 sm:p-8 lg:p-10">
+            <div className="min-w-0 border-b border-zinc-950/12 dark:border-zinc-800 lg:col-span-7 lg:border-b-0 lg:border-r xl:col-span-8">
+              <div className="border-b border-zinc-950/10 bg-[#ecece8] p-5 dark:border-zinc-800 dark:bg-[#22201d] sm:p-8 lg:p-10">
                 {studioView === 'dual' ? (
                   <div className="grid items-end gap-6 sm:grid-cols-12">
                     <div className="min-w-0 sm:col-span-8 lg:col-span-9">
-                      <div className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-600">
+                      <div className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
                         <Laptop className="h-3.5 w-3.5" />
-                        <span>Laptop HD · drag pins to arrange</span>
+                        <span>
+                          Laptop HD
+                          {board.boardStyle === 'pinboard' ? ' · drag pins to arrange' : ' · auto layout'}
+                        </span>
                       </div>
                       <BoardCanvas
                         board={board}
@@ -555,7 +882,7 @@ export default function App() {
                       />
                     </div>
                     <div className="mx-auto w-full min-w-0 max-w-[215px] sm:col-span-4 lg:col-span-3 sm:max-w-none">
-                      <div className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-600">
+                      <div className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
                         <Smartphone className="h-3.5 w-3.5" />
                         <span>Phone</span>
                       </div>
@@ -605,38 +932,42 @@ export default function App() {
                 )}
               </div>
 
-              {/* Ruled 4x2 surface strip */}
-              <div className="grid grid-cols-2 divide-x divide-y divide-zinc-950/10 border-b border-zinc-950/10 bg-white sm:grid-cols-4">
-                {THEMES.map((t) => {
-                  const active = board.theme === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setTheme(t.id)}
-                      className={`flex flex-col items-start gap-2 p-3.5 text-left transition ${
-                        active ? 'bg-zinc-950 text-white' : 'bg-white text-zinc-950 hover:bg-[#fafaf8]'
-                      }`}
-                    >
-                      <div
-                        className={`h-7 w-full border ${
-                          active ? 'border-white/30' : 'border-black/15'
-                        } ${t.surfaceClass}`}
-                      />
-                      <span className="w-full truncate text-xs font-semibold">{t.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {/* Ruled 4x2 surface strip (only relevant for Pinboard & Blueprint) */}
+              {board.boardStyle === 'pinboard' && (
+                <div className="grid grid-cols-2 divide-x divide-y divide-zinc-950/10 border-b border-zinc-950/10 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#1a1816] sm:grid-cols-4">
+                  {THEMES.map((t) => {
+                    const active = board.theme === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setTheme(t.id)}
+                        className={`flex flex-col items-start gap-2 p-3.5 text-left transition ${
+                          active
+                            ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
+                            : 'bg-white text-zinc-950 hover:bg-[#fafaf8] dark:bg-[#1a1816] dark:text-zinc-200 dark:hover:bg-[#24211e]'
+                        }`}
+                      >
+                        <div
+                          className={`h-7 w-full border ${
+                            active ? 'border-white/30 dark:border-black/20' : 'border-black/15 dark:border-white/15'
+                          } ${t.surfaceClass}`}
+                        />
+                        <span className="w-full truncate text-xs font-semibold">{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
-              {/* Flat Export Toolbar: Phone HD, Laptop HD, Print PDF, IG Story, X Post & Share/Carousel */}
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#fafaf8] px-5 py-4 sm:px-8">
+              {/* Export Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#fafaf8] px-5 py-4 dark:bg-[#1a1816] sm:px-8">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => handleExportDevice('mobile')}
                     disabled={busyExport !== null}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap bg-zinc-950 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-zinc-800 disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap bg-zinc-950 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-zinc-800 disabled:opacity-60 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>{busyExport === 'mobile' ? 'Rendering...' : 'Phone HD'}</span>
@@ -645,16 +976,24 @@ export default function App() {
                     type="button"
                     onClick={() => handleExportDevice('laptop')}
                     disabled={busyExport !== null}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap bg-zinc-950 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-zinc-800 disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap bg-zinc-950 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-zinc-800 disabled:opacity-60 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>{busyExport === 'laptop' ? 'Rendering...' : 'Laptop HD'}</span>
                   </button>
                   <button
                     type="button"
+                    onClick={() => openShareModal('blur')}
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950 bg-white px-3.5 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-zinc-950 hover:text-white dark:border-[#f5f2ec] dark:bg-transparent dark:text-[#f5f2ec] dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>Share blurred</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleExportPdf}
                     disabled={busyExport !== null}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950 bg-white px-3.5 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-zinc-950 hover:text-white disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:opacity-60 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
                   >
                     <FileDown className="h-3.5 w-3.5" />
                     <span>{busyExport === 'pdf' ? 'Building...' : 'Print PDF'}</span>
@@ -663,7 +1002,7 @@ export default function App() {
                     type="button"
                     onClick={() => handleExportSocial('ig_story')}
                     disabled={busyExport !== null}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:opacity-60 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
                   >
                     <Instagram className="h-3.5 w-3.5" />
                     <span>{busyExport === 'ig_story' ? 'Rendering...' : 'IG Story'}</span>
@@ -672,7 +1011,7 @@ export default function App() {
                     type="button"
                     onClick={() => handleExportSocial('x_post')}
                     disabled={busyExport !== null}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:opacity-60 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
                   >
                     <XGlyph className="h-3 w-3" />
                     <span>{busyExport === 'x_post' ? 'Rendering...' : 'X Post'}</span>
@@ -681,11 +1020,8 @@ export default function App() {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsShareOpen(true);
-                    void trackEvent('share_open', { theme: board.theme });
-                  }}
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+                  onClick={() => openShareModal('x_carousel')}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
                 >
                   <Share2 className="h-3.5 w-3.5" />
                   <span>Carousel &amp; print</span>
@@ -694,17 +1030,17 @@ export default function App() {
             </div>
 
             {/* Right Inspector Rail */}
-            <aside className="min-w-0 bg-[#fafaf8] lg:col-span-5 xl:col-span-4">
-              <div className="space-y-3 border-b border-zinc-950/12 bg-white p-5 sm:p-6">
+            <aside className="min-w-0 bg-[#fafaf8] dark:bg-[#161513] lg:col-span-5 xl:col-span-4">
+              <div className="space-y-3 border-b border-zinc-950/12 bg-white p-5 dark:border-zinc-800 dark:bg-[#1a1816] sm:p-6">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                    <Type className="h-3.5 w-3.5 text-zinc-950" />
-                    <span>Board title</span>
+                  <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    <Type className="h-3.5 w-3.5 text-zinc-950 dark:text-[#f5f2ec]" />
+                    <span>Board title &amp; year</span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setBoard((prev) => ({ ...prev, showTitle: !prev.showTitle }))}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-800 transition hover:bg-zinc-100"
+                    onClick={() => commitBoard((prev) => ({ ...prev, showTitle: !prev.showTitle }))}
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-800 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-zinc-800"
                   >
                     {board.showTitle ? (
                       <>
@@ -720,42 +1056,57 @@ export default function App() {
                   </button>
                 </div>
 
-                <input
-                  type="text"
-                  value={board.title}
-                  maxLength={32}
-                  onChange={(e) =>
-                    setBoard((prev) => ({ ...prev, title: sanitizeBoardTitle(e.target.value) }))
-                  }
-                  placeholder="e.g. LOCK IN"
-                  aria-label="Vision board title"
-                  className="w-full border-b border-zinc-950/25 bg-transparent px-0 py-2 font-display text-lg font-extrabold text-zinc-950 outline-none focus:border-zinc-950"
-                />
-
-                <div className="grid grid-cols-3 border border-zinc-950/15">
-                  {(
-                    [
-                      { id: 'plate', label: 'Plaque' },
-                      { id: 'bold', label: 'Bold' },
-                      { id: 'clean', label: 'Minimal' },
-                    ] as const
-                  ).map((style, idx) => (
-                    <button
-                      key={style.id}
-                      type="button"
-                      onClick={() => setBoard((prev) => ({ ...prev, titleStyle: style.id }))}
-                      className={`py-1.5 text-xs font-semibold transition ${
-                        idx !== 0 ? 'border-l border-zinc-950/12' : ''
-                      } ${
-                        board.titleStyle === style.id
-                          ? 'bg-zinc-950 text-white'
-                          : 'bg-white text-zinc-700 hover:bg-zinc-100'
-                      }`}
-                    >
-                      {style.label}
-                    </button>
-                  ))}
+                <div className="flex items-end gap-3">
+                  <input
+                    type="text"
+                    value={board.title}
+                    maxLength={32}
+                    onChange={(e) =>
+                      setBoard((prev) => ({ ...prev, title: sanitizeBoardTitle(e.target.value) }))
+                    }
+                    placeholder="e.g. LOCK IN"
+                    aria-label="Vision board title"
+                    className="min-w-0 flex-1 border-b border-zinc-950/25 bg-transparent px-0 py-2 font-display text-lg font-extrabold text-zinc-950 outline-none focus:border-zinc-950 dark:border-zinc-600 dark:text-[#f5f2ec] dark:focus:border-[#f5f2ec]"
+                  />
+                  <input
+                    type="text"
+                    value={board.year}
+                    maxLength={8}
+                    onChange={(e) =>
+                      setBoard((prev) => ({ ...prev, year: e.target.value.slice(0, 8) }))
+                    }
+                    placeholder="2027"
+                    aria-label="Vision board year"
+                    className="w-20 shrink-0 border-b border-zinc-950/25 bg-transparent px-0 py-2 text-center font-serif text-lg italic text-zinc-950 outline-none focus:border-zinc-950 dark:border-zinc-600 dark:text-[#f5f2ec] dark:focus:border-[#f5f2ec]"
+                  />
                 </div>
+
+                {board.boardStyle === 'pinboard' && (
+                  <div className="grid grid-cols-3 border border-zinc-950/15 dark:border-zinc-700">
+                    {(
+                      [
+                        { id: 'plate', label: 'Plaque' },
+                        { id: 'bold', label: 'Bold' },
+                        { id: 'clean', label: 'Minimal' },
+                      ] as const
+                    ).map((style, idx) => (
+                      <button
+                        key={style.id}
+                        type="button"
+                        onClick={() => commitBoard((prev) => ({ ...prev, titleStyle: style.id }))}
+                        className={`py-1.5 text-xs font-semibold transition ${
+                          idx !== 0 ? 'border-l border-zinc-950/12 dark:border-zinc-700' : ''
+                        } ${
+                          board.titleStyle === style.id
+                            ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
+                            : 'bg-white text-zinc-700 hover:bg-zinc-100 dark:bg-[#141311] dark:text-zinc-300 dark:hover:bg-zinc-800'
+                        }`}
+                      >
+                        {style.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="p-5 sm:p-6">
@@ -766,30 +1117,34 @@ export default function App() {
                   onAddGoal={handleAddGoal}
                   onUpdateGoal={handleUpdateGoal}
                   onDeleteGoal={handleDeleteGoal}
+                  onStampReached={(reached) => {
+                    if (reached) playStampSound(soundEnabled);
+                    if (reached) showToast('Goal stamped as reached');
+                  }}
                 />
               </div>
             </aside>
           </div>
         </section>
 
-        {/* 03 / Swiss Contact-Sheet Gallery */}
+        {/* 03 / Starter Templates */}
         <ShowcaseSection onUseTemplate={handleUseTemplate} />
 
-        {/* 04 / Ruled Specification Ledger (replaces generic 4-card icon grid) */}
-        <section id="formats" className="w-full bg-[#f5f5f3]">
-          <div className="grid w-full border-b border-zinc-950/12 lg:grid-cols-12">
-            <div className="flex items-start border-b border-zinc-950/10 px-5 py-10 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-14 xl:px-16">
-              <span className="font-mono text-xs font-semibold tracking-[0.14em] text-zinc-500 tabular-nums">
+        {/* 04 / Specs & How it works + FAQ */}
+        <section id="formats" className="w-full bg-[#f5f5f3] dark:bg-[#131210]">
+          <div className="grid w-full border-b border-zinc-950/12 dark:border-zinc-800 lg:grid-cols-12">
+            <div className="flex items-start border-b border-zinc-950/10 px-5 py-10 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-14 xl:px-16">
+              <span className="font-mono text-xs font-semibold tracking-[0.14em] text-zinc-500 tabular-nums dark:text-zinc-400">
                 04 / SPECS
               </span>
             </div>
 
             <div className="px-5 py-10 sm:px-8 lg:col-span-9 lg:px-12 lg:py-14 xl:px-16">
-              <h2 className="font-display text-3xl font-extrabold leading-[1.02] tracking-[-0.03em] text-zinc-950 sm:text-[2.65rem]">
+              <h2 className="font-display text-3xl font-extrabold leading-[1.02] tracking-[-0.03em] text-zinc-950 dark:text-[#f5f2ec] sm:text-[2.65rem]">
                 Export specs.
               </h2>
 
-              <div className="mt-8 divide-y divide-zinc-950/12 border-y border-zinc-950/12">
+              <div className="mt-8 divide-y divide-zinc-950/12 border-y border-zinc-950/12 dark:divide-zinc-800 dark:border-zinc-800">
                 {[
                   {
                     index: '01',
@@ -807,10 +1162,10 @@ export default function App() {
                   },
                   {
                     index: '03',
-                    title: 'Instagram Story',
-                    size: '1080 × 1920 px',
+                    title: 'Blurred Teaser',
+                    size: '1080 × 1080 / 1350 / 1920',
                     format: 'PNG',
-                    note: 'Single framed mobile board ready for stories.',
+                    note: 'Paint smear, frosted glass, or pixel mosaic.',
                   },
                   {
                     index: '04',
@@ -834,16 +1189,16 @@ export default function App() {
                     <span className="font-mono text-xs text-zinc-400 tabular-nums sm:col-span-1">
                       {spec.index}
                     </span>
-                    <span className="font-display text-base font-bold text-zinc-950 sm:col-span-4">
+                    <span className="font-display text-base font-bold text-zinc-950 dark:text-[#f5f2ec] sm:col-span-4">
                       {spec.title}
                     </span>
-                    <span className="font-mono text-xs font-semibold text-zinc-800 tabular-nums sm:col-span-3">
+                    <span className="font-mono text-xs font-semibold text-zinc-800 tabular-nums dark:text-zinc-200 sm:col-span-3">
                       {spec.size}
                     </span>
-                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-500 sm:col-span-1">
+                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 sm:col-span-1">
                       {spec.format}
                     </span>
-                    <span className="text-xs text-zinc-600 sm:col-span-3 sm:text-right">
+                    <span className="text-xs text-zinc-600 dark:text-zinc-400 sm:col-span-3 sm:text-right">
                       {spec.note}
                     </span>
                   </div>
@@ -852,21 +1207,51 @@ export default function App() {
             </div>
           </div>
         </section>
+
+        {/* 05 / FAQ */}
+        <section id="faq" className="w-full bg-white dark:bg-[#161513]">
+          <div className="grid w-full border-b border-zinc-950/12 dark:border-zinc-800 lg:grid-cols-12">
+            <div className="flex items-start border-b border-zinc-950/10 px-5 py-10 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-14 xl:px-16">
+              <span className="font-mono text-xs font-semibold tracking-[0.14em] text-zinc-500 tabular-nums dark:text-zinc-400">
+                05 / FAQ
+              </span>
+            </div>
+
+            <div className="px-5 py-10 sm:px-8 lg:col-span-9 lg:px-12 lg:py-14 xl:px-16">
+              <h2 className="font-display text-3xl font-extrabold leading-[1.02] tracking-[-0.03em] text-zinc-950 dark:text-[#f5f2ec] sm:text-[2.4rem]">
+                How it works &amp; questions.
+              </h2>
+
+              <div className="mt-8 divide-y divide-zinc-950/12 border-y border-zinc-950/12 dark:divide-zinc-800 dark:border-zinc-800">
+                {FAQ_ITEMS.map((item) => (
+                  <div key={item.q} className="grid gap-2 py-5 sm:grid-cols-12 sm:gap-6">
+                    <h3 className="font-display text-base font-bold text-zinc-950 dark:text-[#f5f2ec] sm:col-span-5">
+                      {item.q}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 sm:col-span-7">
+                      {item.a}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
-      <footer className="w-full border-t border-zinc-950/12 bg-white px-5 py-10 sm:px-8 lg:px-12 xl:px-16">
-        <div className="flex flex-col items-center justify-between gap-4 text-xs text-zinc-500 sm:flex-row">
+      <footer className="w-full border-t border-zinc-950/12 bg-white px-5 py-10 dark:border-zinc-800 dark:bg-[#141311] sm:px-8 lg:px-12 xl:px-16">
+        <div className="flex flex-col items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400 sm:flex-row">
           <BrandWordmark size="sm" />
-          <p>Free pinboard &amp; blueprint wallpapers for phone, laptop, print, Instagram &amp; X</p>
+          <p>Free vision board wallpapers for phone, laptop, print, and blurred reveals</p>
         </div>
       </footer>
 
-      {/* Floating bouncy bottom-center Open studio button */}
+      {/* Floating bouncy bottom-center Open studio button — hides cleanly before reaching section 01/02 */}
       {showFloatingStudioCta && !toast && !isShareOpen && (
         <a
           href="#studio"
           aria-label="Open studio"
-          className="float-open-studio-bounce fixed bottom-6 left-1/2 z-40 inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-zinc-950/15 bg-zinc-950 px-5 py-3 text-xs font-bold text-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.45)] transition hover:bg-zinc-800"
+          className="float-open-studio-bounce fixed bottom-6 left-1/2 z-40 inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-zinc-950/15 bg-zinc-950 px-5 py-3 text-xs font-bold text-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.45)] transition hover:bg-zinc-800 dark:border-white/20 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white"
         >
           <span>Open studio</span>
           <ArrowDown className="h-3.5 w-3.5" />
@@ -875,12 +1260,17 @@ export default function App() {
 
       <ShareModal
         isOpen={isShareOpen}
+        initialTab={shareInitialTab}
         board={board}
         onClose={() => setIsShareOpen(false)}
+        onUpdateRevealDate={(revealDate) => commitBoard((prev) => ({ ...prev, revealDate }))}
+        onSaveBlurredSnapshot={(blurredSnapshot) =>
+          setBoard((prev) => ({ ...prev, blurredSnapshot }))
+        }
       />
 
       {toast && (
-        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white shadow-xl">
+        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white shadow-xl dark:bg-[#f5f2ec] dark:text-[#141311]">
           {toast}
         </div>
       )}

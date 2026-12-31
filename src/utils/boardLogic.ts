@@ -266,6 +266,7 @@ export function createGoalItem(params: {
   date: string;
   bucket: GoalBucket;
   style: CardStyleId;
+  tileKind?: GoalItem['tileKind'];
   pinColor?: PinColor;
   noteTint?: NoteTint;
   metric?: string;
@@ -284,12 +285,16 @@ export function createGoalItem(params: {
     fitness: 'crimson',
     wealth: 'brass',
     discipline: 'obsidian',
+    student: 'emerald',
+    career: 'brass',
   };
   const defaultTintByBucket: Record<GoalBucket, NoteTint> = {
     travel: 'sky',
     fitness: 'sage',
     wealth: 'cream',
     discipline: 'sand',
+    student: 'cream',
+    career: 'slate',
   };
   return {
     id,
@@ -297,6 +302,7 @@ export function createGoalItem(params: {
     date: params.date,
     bucket: params.bucket,
     style: params.style,
+    tileKind: params.tileKind,
     pinColor: params.pinColor || defaultPinByBucket[params.bucket],
     noteTint: params.noteTint || defaultTintByBucket[params.bucket],
     metric: params.metric?.trim().slice(0, 20),

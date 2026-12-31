@@ -1,3 +1,9 @@
+export type BoardStyleId =
+  | 'pinboard'
+  | 'gallery_frame'
+  | 'mood_wall'
+  | 'scrapbook';
+
 export type BoardThemeId =
   | 'mat_green'
   | 'blueprint_blue'
@@ -16,7 +22,9 @@ export type CardStyleId =
   | 'plaque'
   | 'note';
 
-export type GoalBucket = 'travel' | 'fitness' | 'wealth' | 'discipline';
+export type GoalTileKind = 'photo' | 'quote' | 'word';
+
+export type GoalBucket = 'travel' | 'fitness' | 'wealth' | 'discipline' | 'student' | 'career';
 
 export type PinColor =
   | 'brass'
@@ -34,6 +42,9 @@ export type PreviewMode = 'lock' | 'home' | 'canvas';
 export type DeviceTarget = 'mobile' | 'laptop';
 export type StudioViewMode = 'dual' | 'mobile' | 'laptop';
 
+export type BlurStyleId = 'smear' | 'frosted' | 'pixel';
+export type BlurAspectId = '1:1' | '4:5' | '9:16';
+
 export interface ItemPlacement {
   x: number;
   y: number;
@@ -48,6 +59,7 @@ export interface GoalItem {
   date: string;
   bucket: GoalBucket;
   style: CardStyleId;
+  tileKind?: GoalTileKind;
   imageUrl?: string;
   isEphemeralImage?: boolean;
   pinColor: PinColor;
@@ -61,9 +73,13 @@ export interface GoalItem {
 
 export interface BoardState {
   title: string;
+  year: string;
   showTitle: boolean;
   titleStyle: BoardTitleStyle;
+  boardStyle: BoardStyleId;
   theme: BoardThemeId;
+  revealDate: string;
+  blurredSnapshot?: string;
   goals: GoalItem[];
 }
 
@@ -78,14 +94,21 @@ export interface ThemeMeta {
   frameAccent: string;
 }
 
+export interface BoardStyleMeta {
+  id: BoardStyleId;
+  label: string;
+  shortLabel: string;
+  description: string;
+}
+
 export interface ShowcaseTemplate {
   id: string;
   title: string;
   boardTitle: string;
   persona: string;
+  boardStyle: BoardStyleId;
   theme: BoardThemeId;
   bucket: GoalBucket;
-  downloadsLabel: string;
   summary: string;
   goals: GoalItem[];
 }

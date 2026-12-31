@@ -13,6 +13,13 @@ import { useEffect, useRef, useState } from 'react';
 import { THEME_MAP } from '../data/presets';
 import type { BoardState, DeviceTarget, ItemPlacement, PreviewMode } from '../types';
 import { clampPlacement } from '../utils/boardLogic';
+import {
+  computeGalleryFrameLayout,
+  computeMoodWallLayout,
+  computeScrapbookLayout,
+  getMoodTilePalette,
+  resolveTileKind,
+} from '../utils/collageLayout';
 import { GoalCard } from './GoalCard';
 
 interface BoardCanvasProps {
@@ -29,6 +36,9 @@ interface BoardCanvasProps {
   onDeleteGoal?: (id: string) => void;
   className?: string;
 }
+
+const SCRAPBOOK_PASTELS = ['#f7f3ea', '#ede7db', '#e6e9e2', '#f1e7e1', '#e8e4ec'];
+const WORD_CARD_SWATCHES = ['#f5f0e6', '#ebe4d6', '#e6e9e3', '#efe5dc', '#e9e7e2'];
 
 export function BoardCanvas({
   board,
@@ -68,15 +78,18 @@ export function BoardCanvas({
   }, []);
 
   const theme = THEME_MAP[board.theme];
+  const boardStyle = board.boardStyle || 'pinboard';
   const isLaptop = device === 'laptop';
   const canonicalWidth = isLaptop ? 640 : 292;
   const responsiveFactor = Math.max(0.24, Math.min(1.16, containerWidth / canonicalWidth));
   const isMini = (!isLaptop && containerWidth < 165) || (isLaptop && containerWidth < 340);
   const selectedGoal = board.goals.find((g) => g.id === selectedGoalId) || null;
   const sortedGoals = [...board.goals].sort((a, b) => a[device].zIndex - b[device].zIndex);
+  const displayYear = (board.year || '2027').trim().slice(0, 8);
+  const titleText = board.title.trim();
 
   const handlePointerDown = (e: React.PointerEvent, goalId: string) => {
-    if (!interactive || !surfaceRef.current) return;
+    if (!interactive || boardStyle !== 'pinboard' || !surfaceRef.current) return;
     e.stopPropagation();
     const goal = board.goals.find((g) => g.id === goalId);
     if (!goal) return;
@@ -131,9 +144,14 @@ export function BoardCanvas({
     onUpdatePlacement(selectedGoal.id, device, next);
   };
 
-  const clockColor = theme.isDark
-    ? 'text-white/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.45)]'
-    : 'text-zinc-900/90 drop-shadow-[0_1px_10px_rgba(255,255,255,0.7)]';
+  const isLightBackdrop =
+    boardStyle === 'gallery_frame' ||
+    boardStyle === 'scrapbook' ||
+    (boardStyle === 'pinboard' && !theme.isDark);
+
+  const clockColor = isLightBackdrop
+    ? 'text-zinc-900/90 drop-shadow-[0_1px_10px_rgba(255,255,255,0.75)]'
+    : 'text-white/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.45)]';
 
   const phoneOuterRadius = Math.max(14, Math.round(42 * responsiveFactor));
   const phoneInnerRadius = Math.max(11, Math.round(34 * responsiveFactor));
@@ -142,10 +160,9 @@ export function BoardCanvas({
   const islandHeight = Math.max(5, Math.round(18 * responsiveFactor));
   const bottomBtnSize = Math.max(12, Math.round(28 * responsiveFactor));
 
-  const titleText = board.title.trim();
-  const showBoardTitle = board.showTitle && Boolean(titleText);
+  const showPinboardTitle = boardStyle === 'pinboard' && board.showTitle && Boolean(titleText);
 
-  const renderedBoardTitle = showBoardTitle ? (
+  const renderedPinboardTitle = showPinboardTitle ? (
     <div
       className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-[6%]"
       style={{ top: isLaptop ? (previewMode === 'lock' ? '26.5%' : '7%') : previewMode === 'lock' ? '24%' : '7%' }}
@@ -185,6 +202,421 @@ export function BoardCanvas({
     </div>
   ) : null;
 
+  const renderGalleryFrameContent = () => {
+    const { frame, centerpiece, tiles } = computeGalleryFrameLayout(
+      board.goals.length,
+      device,
+      previewMode
+    );
+    const frameThick = Math.max(4, Math.round((isLaptop ? 12 : 9) * responsiveFactor));
+    const innerBg = '#141210';
+
+    return (
+      <>
+        {/* Matte black museum frame */}
+        <div
+          className="absolute z-10 overflow-hidden shadow-[0_18px_42px_-12px_rgba(0,0,0,0.48)]"
+          style={{
+            left: `${frame.x * 100}%`,
+            top: `${frame.y * 100}%`,
+            width: `${frame.w * 100}%`,
+            height: `${frame.h * 100}%`,
+            backgroundColor: innerBg,
+            border: `${frameThick}px solid #141210`,
+            boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.08), 0 ${Math.round(14 * responsiveFactor)}px ${Math.round(30 * responsiveFactor)}px rgba(0,0,0,0.34)`,
+          }}
+        />
+
+        {/* Collage tiles inside frame */}
+        {tiles.map((tile) => {
+          const goal = board.goals[tile.goalIndex];
+          if (!goal) return null;
+          const kind = resolveTileKind(goal, tile.goalIndex);
+          const isSelected = interactive && selectedGoalId === goal.id;
+          const swatch = WORD_CARD_SWATCHES[tile.goalIndex % WORD_CARD_SWATCHES.length];
+          return (
+            <button
+              key={goal.id}
+              type="button"
+              disabled={!interactive}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectGoal?.(goal.id);
+              }}
+              data-testid={`canvas-card-${device}-${goal.id}`}
+              style={{
+                left: `${tile.x * 100}%`,
+                top: `${tile.y * 100}%`,
+                width: `${tile.w * 100}%`,
+                height: `${tile.h * 100}%`,
+                zIndex: isSelected ? 25 : 12,
+                backgroundColor: kind === 'photo' && goal.imageUrl ? '#181512' : swatch,
+              }}
+              className={`pin-drop-enter absolute overflow-hidden p-0 text-left transition ${
+                isSelected ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-[#141210]' : ''
+              } ${interactive ? 'cursor-pointer' : 'pointer-events-none'}`}
+            >
+              {kind === 'photo' && goal.imageUrl ? (
+                <>
+                  <img
+                    src={goal.imageUrl}
+                    alt=""
+                    draggable={false}
+                    className="h-full w-full object-cover"
+                    style={{ filter: 'sepia(0.1) saturate(0.95) contrast(1.03)' }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                  <span
+                    className="absolute bottom-[6%] left-[7%] right-[7%] truncate font-serif italic text-white/95"
+                    style={{
+                      fontSize: `${Math.max(5, Math.round((board.goals.length > 12 ? 9 : 11) * responsiveFactor))}px`,
+                    }}
+                  >
+                    {goal.title}
+                  </span>
+                </>
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center p-[10%] text-center text-[#231f1b]">
+                  <span
+                    className={`font-serif italic leading-tight ${
+                      kind === 'quote' ? 'line-clamp-3' : 'line-clamp-2'
+                    }`}
+                    style={{
+                      fontSize: `${Math.max(
+                        5,
+                        Math.round(
+                          (kind === 'quote'
+                            ? board.goals.length > 12
+                              ? 7
+                              : 9
+                            : board.goals.length > 12
+                            ? 9
+                            : 14) * responsiveFactor
+                        )
+                      )}px`,
+                    }}
+                  >
+                    {goal.title}
+                  </span>
+                  {goal.subtitle && kind === 'quote' && board.goals.length <= 12 && (
+                    <span
+                      className="mt-[4%] line-clamp-2 text-[#6b6258]"
+                      style={{ fontSize: `${Math.max(4, Math.round(6.5 * responsiveFactor))}px` }}
+                    >
+                      {goal.subtitle}
+                    </span>
+                  )}
+                </div>
+              )}
+              {goal.reached && (
+                <span
+                  className="goal-reached-stamp absolute right-[6%] top-[6%] rounded-[2px] border border-emerald-800 bg-[#faf8f2]/92 px-1 py-[1px] font-mono font-bold uppercase tracking-wider text-emerald-900"
+                  style={{
+                    fontSize: `${Math.max(3.5, Math.round(5.5 * responsiveFactor))}px`,
+                    transform: 'rotate(-7deg)',
+                  }}
+                >
+                  Reached
+                </span>
+              )}
+            </button>
+          );
+        })}
+
+        {/* Central cream italic serif year card */}
+        <div
+          className="pointer-events-none absolute z-20 flex flex-col items-center justify-center bg-[#f6f1e6] px-[4%] text-center text-[#1d1a16] shadow-[0_6px_18px_rgba(0,0,0,0.3)]"
+          style={{
+            left: `${centerpiece.x * 100}%`,
+            top: `${centerpiece.y * 100}%`,
+            width: `${centerpiece.w * 100}%`,
+            height: `${centerpiece.h * 100}%`,
+          }}
+        >
+          <span
+            className="font-serif italic leading-none tracking-tight"
+            style={{
+              fontSize: `${Math.max(12, Math.round((isLaptop ? 42 : 26) * responsiveFactor))}px`,
+            }}
+          >
+            {displayYear}
+          </span>
+          {board.showTitle && titleText && (
+            <span
+              className="mt-[6%] max-w-full truncate font-mono font-semibold uppercase tracking-[0.18em] text-[#5e554a]"
+              style={{
+                fontSize: `${Math.max(4, Math.round((isLaptop ? 8.5 : 6.5) * responsiveFactor))}px`,
+              }}
+            >
+              {titleText}
+            </span>
+          )}
+        </div>
+      </>
+    );
+  };
+
+  const renderMoodWallContent = () => {
+    const { tiles } = computeMoodWallLayout(board.goals.length, device, previewMode);
+    const total = board.goals.length;
+    return (
+      <>
+        {tiles.map((tile) => {
+          const goal = board.goals[tile.goalIndex];
+          if (!goal) return null;
+          const kind = resolveTileKind(goal, tile.goalIndex);
+          const palette = getMoodTilePalette(tile.goalIndex);
+          const isSelected = interactive && selectedGoalId === goal.id;
+          return (
+            <button
+              key={goal.id}
+              type="button"
+              disabled={!interactive}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectGoal?.(goal.id);
+              }}
+              data-testid={`canvas-card-${device}-${goal.id}`}
+              style={{
+                left: `${tile.x * 100}%`,
+                top: `${tile.y * 100}%`,
+                width: `${tile.w * 100}%`,
+                height: `${tile.h * 100}%`,
+                zIndex: isSelected ? 25 : 10,
+                backgroundColor: palette.bg,
+                color: palette.ink,
+              }}
+              className={`pin-drop-enter absolute overflow-hidden p-0 text-left transition ${
+                isSelected ? 'ring-2 ring-amber-400' : ''
+              } ${interactive ? 'cursor-pointer' : 'pointer-events-none'}`}
+            >
+              {kind === 'photo' && goal.imageUrl ? (
+                <>
+                  <img
+                    src={goal.imageUrl}
+                    alt=""
+                    draggable={false}
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+                  <span
+                    className="absolute bottom-[7%] left-[7%] right-[7%] truncate font-display font-bold tracking-tight text-white"
+                    style={{
+                      fontSize: `${Math.max(5.5, Math.round((total > 12 ? 9 : 13) * responsiveFactor))}px`,
+                    }}
+                  >
+                    {goal.title}
+                  </span>
+                </>
+              ) : kind === 'word' ? (
+                <div className="flex h-full w-full items-center justify-center p-[8%] text-center">
+                  <span
+                    className="font-display font-extrabold uppercase leading-[0.95] tracking-[-0.04em] break-words"
+                    style={{
+                      fontSize: `${Math.max(
+                        6.5,
+                        Math.round((total > 12 ? 12 : total > 8 ? 16 : 22) * responsiveFactor)
+                      )}px`,
+                    }}
+                  >
+                    {goal.title}
+                  </span>
+                </div>
+              ) : (
+                <div className="flex h-full w-full flex-col justify-between p-[10%] text-left">
+                  <span
+                    className="font-serif italic leading-[1.2] line-clamp-4"
+                    style={{
+                      fontSize: `${Math.max(
+                        5,
+                        Math.round((total > 12 ? 8 : 11.5) * responsiveFactor)
+                      )}px`,
+                    }}
+                  >
+                    &ldquo;{goal.title}&rdquo;
+                  </span>
+                  {goal.subtitle && (
+                    <span
+                      className="truncate font-mono uppercase tracking-[0.14em]"
+                      style={{
+                        color: palette.muted,
+                        fontSize: `${Math.max(4, Math.round(6.5 * responsiveFactor))}px`,
+                      }}
+                    >
+                      {goal.subtitle}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {goal.reached && (
+                <span
+                  className="goal-reached-stamp absolute right-[6%] top-[6%] rounded-[2px] border border-emerald-800 bg-white/92 px-1 py-[1px] font-mono font-bold uppercase tracking-wider text-emerald-900"
+                  style={{
+                    fontSize: `${Math.max(3.5, Math.round(5.5 * responsiveFactor))}px`,
+                    transform: 'rotate(-6deg)',
+                  }}
+                >
+                  Reached
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </>
+    );
+  };
+
+  const renderScrapbookContent = () => {
+    const { tiles } = computeScrapbookLayout(board.goals.length, device, previewMode);
+    const titleLabel = (board.showTitle && titleText ? titleText : `My ${displayYear}`).slice(0, 26);
+    const cutWords = titleLabel.split(/\s+/).filter(Boolean);
+    const titleTop = isLaptop ? (previewMode === 'lock' ? '22%' : '6.5%') : previewMode === 'lock' ? '23%' : '8%';
+
+    return (
+      <>
+        {/* Cut-paper mixed-font scrapbook banner */}
+        <div
+          className="pointer-events-none absolute inset-x-0 z-20 flex flex-wrap items-center justify-center gap-[0.35em] px-[6%]"
+          style={{ top: titleTop }}
+        >
+          {cutWords.map((word, idx) => (
+            <span
+              key={`${word}-${idx}`}
+              className={`inline-block px-[0.45em] py-[0.14em] shadow-sm ${
+                idx % 2 === 0
+                  ? 'bg-[#191614] text-[#f8f4eb] font-display font-extrabold uppercase tracking-tight'
+                  : 'bg-[#f4e9d5] text-[#231d17] font-serif italic border border-[#231d17]/15'
+              }`}
+              style={{
+                fontSize: `${Math.max(6.5, Math.round((isLaptop ? 16 : 12.5) * responsiveFactor))}px`,
+                transform: `rotate(${idx % 2 === 0 ? -2 : 2}deg)`,
+              }}
+            >
+              {word}
+            </span>
+          ))}
+        </div>
+
+        {/* Torn-paper prints, polaroids, and masking tape */}
+        {tiles.map((tile) => {
+          const goal = board.goals[tile.goalIndex];
+          if (!goal) return null;
+          const kind = resolveTileKind(goal, tile.goalIndex);
+          const isSelected = interactive && selectedGoalId === goal.id;
+          const cardBg = SCRAPBOOK_PASTELS[tile.goalIndex % SCRAPBOOK_PASTELS.length];
+          const isTorn = tile.goalIndex % 3 === 1;
+          return (
+            <button
+              key={goal.id}
+              type="button"
+              disabled={!interactive}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectGoal?.(goal.id);
+              }}
+              data-testid={`canvas-card-${device}-${goal.id}`}
+              style={{
+                left: `${tile.x * 100}%`,
+                top: `${tile.y * 100}%`,
+                width: `${tile.w * 100}%`,
+                height: `${tile.h * 100}%`,
+                zIndex: isSelected ? 28 : tile.zIndex,
+                transform: `rotate(${tile.rotation}deg)`,
+                backgroundColor: cardBg,
+              }}
+              className={`pin-drop-enter absolute overflow-visible p-[1.4%] text-left shadow-[0_8px_20px_-8px_rgba(32,24,16,0.34)] transition ${
+                isSelected ? 'ring-2 ring-amber-500' : ''
+              } ${interactive ? 'cursor-pointer' : 'pointer-events-none'}`}
+            >
+              {/* Washi masking tape strip at top center */}
+              <span
+                aria-hidden="true"
+                className="washi-tape pointer-events-none absolute -top-[7%] left-1/2 z-20 -translate-x-1/2"
+                style={{
+                  width: '36%',
+                  height: `${Math.max(4, Math.round(9 * responsiveFactor))}px`,
+                  transform: `translateX(-50%) rotate(${tile.goalIndex % 2 === 0 ? -4 : 5}deg)`,
+                }}
+              />
+
+              <div
+                className={`flex h-full w-full flex-col overflow-hidden bg-[#fbfaf6] ${
+                  isTorn ? 'torn-edge' : ''
+                }`}
+              >
+                {kind === 'photo' && goal.imageUrl ? (
+                  <>
+                    <div className="min-h-0 flex-1 overflow-hidden bg-[#e4dfd5]">
+                      <img
+                        src={goal.imageUrl}
+                        alt=""
+                        draggable={false}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                    <div className="shrink-0 px-[6%] py-[5%] text-center text-[#1f1b17]">
+                      <div
+                        className="truncate font-bold leading-none"
+                        style={{
+                          fontFamily: 'var(--font-hand)',
+                          fontSize: `${Math.max(6, Math.round((board.goals.length > 12 ? 9 : 13) * responsiveFactor))}px`,
+                        }}
+                      >
+                        {goal.title}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-center p-[10%] text-center text-[#241f1a]">
+                    <span
+                      className="font-bold leading-[1.08] line-clamp-3"
+                      style={{
+                        fontFamily: 'var(--font-hand)',
+                        fontSize: `${Math.max(6.5, Math.round((board.goals.length > 12 ? 10 : 15) * responsiveFactor))}px`,
+                      }}
+                    >
+                      {goal.title}
+                    </span>
+                    {goal.subtitle && board.goals.length <= 12 && (
+                      <span
+                        className="mt-[4%] line-clamp-2 font-mono uppercase tracking-wider text-[#6e6457]"
+                        style={{ fontSize: `${Math.max(3.5, Math.round(5.8 * responsiveFactor))}px` }}
+                      >
+                        {goal.subtitle}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {goal.reached && (
+                <span
+                  className="goal-reached-stamp absolute -right-[3%] top-[4%] z-30 rounded-[2px] border border-emerald-800 bg-[#faf8f2]/95 px-1 py-[1px] font-mono font-bold uppercase tracking-wider text-emerald-900"
+                  style={{
+                    fontSize: `${Math.max(3.5, Math.round(5.5 * responsiveFactor))}px`,
+                    transform: 'rotate(-8deg)',
+                  }}
+                >
+                  Reached
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </>
+    );
+  };
+
+  const surfaceClass =
+    boardStyle === 'gallery_frame'
+      ? 'gallery-wall-bg'
+      : boardStyle === 'scrapbook'
+      ? 'scrapbook-paper'
+      : boardStyle === 'mood_wall'
+      ? 'bg-[#121110]'
+      : theme.surfaceClass;
+
   const wallpaperSurface = (
     <div
       ref={surfaceRef}
@@ -195,12 +627,12 @@ export function BoardCanvas({
       style={{
         borderRadius: isLaptop ? `${Math.max(4, Math.round(10 * responsiveFactor))}px` : `${phoneInnerRadius}px`,
       }}
-      className={`relative w-full overflow-hidden select-none ${theme.surfaceClass} ${
+      className={`relative w-full overflow-hidden select-none ${surfaceClass} ${
         isLaptop ? 'aspect-[16/10]' : 'aspect-[9/19.5]'
       }`}
     >
-      {/* Subtle architectural cutting-mat ruled border frame on grid themes */}
-      {theme.isGrid && (
+      {/* Subtle architectural cutting-mat ruled border frame on grid themes in Pinboard mode */}
+      {boardStyle === 'pinboard' && theme.isGrid && (
         <div
           className="pointer-events-none absolute inset-[3.2%] z-0 rounded-[2px]"
           style={{
@@ -210,11 +642,13 @@ export function BoardCanvas({
       )}
 
       {/* Subtle overhead ambient depth */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.12),transparent_62%),radial-gradient(ellipse_at_center,transparent_52%,rgba(0,0,0,0.18)_100%)]" />
+      {boardStyle === 'pinboard' && (
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.12),transparent_62%),radial-gradient(ellipse_at_center,transparent_52%,rgba(0,0,0,0.18)_100%)]" />
+      )}
 
       {/* iPhone Lock Screen chrome */}
       {previewMode === 'lock' && !isLaptop && (
-        <div className="pointer-events-none relative z-20 flex flex-col items-center pt-[4.5%]">
+        <div className="pointer-events-none relative z-30 flex flex-col items-center pt-[4.5%]">
           <div className={`flex w-full items-center justify-between px-[8%] ${clockColor}`}>
             {!isMini ? (
               <span
@@ -282,7 +716,7 @@ export function BoardCanvas({
 
       {/* Laptop Lock Screen chrome */}
       {previewMode === 'lock' && isLaptop && (
-        <div className="pointer-events-none absolute inset-x-0 top-[5.5%] z-20 text-center">
+        <div className="pointer-events-none absolute inset-x-0 top-[5.5%] z-30 text-center">
           {!isMini && (
             <div
               className={`font-medium tracking-tight opacity-85 whitespace-nowrap ${clockColor}`}
@@ -300,57 +734,69 @@ export function BoardCanvas({
         </div>
       )}
 
-      {renderedBoardTitle}
+      {renderedPinboardTitle}
 
       {/* Home screen icon grid preview */}
       {previewMode === 'home' && !isLaptop && (
-        <div className="pointer-events-none relative z-20 grid grid-cols-4 gap-[10%] px-[10%] pt-[18%] opacity-35">
+        <div className="pointer-events-none relative z-30 grid grid-cols-4 gap-[10%] px-[10%] pt-[12%] opacity-40">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="aspect-square rounded-lg border border-white/40 bg-white/25 backdrop-blur-sm" />
+            <div
+              key={i}
+              className={`aspect-square rounded-lg border backdrop-blur-sm ${
+                isLightBackdrop
+                  ? 'border-zinc-900/20 bg-white/55'
+                  : 'border-white/40 bg-white/25'
+              }`}
+            />
           ))}
         </div>
       )}
 
-      {/* Pinned artifacts */}
-      {sortedGoals.map((goal, idx) => {
-        const pos = goal[device];
-        const isSelected = interactive && selectedGoalId === goal.id;
-        const isHeroDraggedCard =
-          showDemoCursor &&
-          !interactive &&
-          ((isLaptop && idx === 1) || (!isLaptop && idx === 0));
-        return (
-          <div
-            key={goal.id}
-            data-testid={`canvas-card-${device}-${goal.id}`}
-            onPointerDown={(e) => handlePointerDown(e, goal.id)}
-            style={{
-              position: 'absolute',
-              left: isHeroDraggedCard ? undefined : `${pos.x}%`,
-              top: isHeroDraggedCard ? undefined : `${pos.y}%`,
-              zIndex: isSelected ? 40 : isHeroDraggedCard ? undefined : pos.zIndex,
-              transform: `translate(-50%, -50%) rotate(${pos.rotation}deg) scale(${(
-                pos.scale * responsiveFactor
-              ).toFixed(3)})`,
-            }}
-            className={`${
-              interactive ? 'cursor-grab active:cursor-grabbing touch-none' : 'pointer-events-none'
-            } ${
-              isHeroDraggedCard
-                ? isLaptop
-                  ? 'hero-drag-card-laptop'
-                  : 'hero-drag-card-phone'
-                : ''
-            }`}
-          >
-            <GoalCard goal={goal} isSelected={isSelected} compact={isLaptop} />
-          </div>
-        );
-      })}
+      {/* Style-specific board layouts */}
+      {boardStyle === 'gallery_frame' && renderGalleryFrameContent()}
+      {boardStyle === 'mood_wall' && renderMoodWallContent()}
+      {boardStyle === 'scrapbook' && renderScrapbookContent()}
+
+      {boardStyle === 'pinboard' &&
+        sortedGoals.map((goal, idx) => {
+          const pos = goal[device];
+          const isSelected = interactive && selectedGoalId === goal.id;
+          const isHeroDraggedCard =
+            showDemoCursor &&
+            !interactive &&
+            ((isLaptop && idx === 1) || (!isLaptop && idx === 0));
+          return (
+            <div
+              key={goal.id}
+              data-testid={`canvas-card-${device}-${goal.id}`}
+              onPointerDown={(e) => handlePointerDown(e, goal.id)}
+              style={{
+                position: 'absolute',
+                left: isHeroDraggedCard ? undefined : `${pos.x}%`,
+                top: isHeroDraggedCard ? undefined : `${pos.y}%`,
+                zIndex: isSelected ? 40 : isHeroDraggedCard ? undefined : pos.zIndex,
+                transform: `translate(-50%, -50%) rotate(${pos.rotation}deg) scale(${(
+                  pos.scale * responsiveFactor
+                ).toFixed(3)})`,
+              }}
+              className={`pin-drop-enter ${
+                interactive ? 'cursor-pin-drag touch-none' : 'pointer-events-none'
+              } ${
+                isHeroDraggedCard
+                  ? isLaptop
+                    ? 'hero-drag-card-laptop'
+                    : 'hero-drag-card-phone'
+                  : ''
+              }`}
+            >
+              <GoalCard goal={goal} isSelected={isSelected} compact={isLaptop} />
+            </div>
+          );
+        })}
 
       {/* iPhone bottom lock controls */}
       {previewMode === 'lock' && !isLaptop && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-[5.5%] z-20 flex items-center justify-between px-[9%]">
+        <div className="pointer-events-none absolute inset-x-0 bottom-[5.5%] z-30 flex items-center justify-between px-[9%]">
           {!isMini ? (
             <div
               className="flex items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-md"
@@ -368,7 +814,7 @@ export function BoardCanvas({
             <span />
           )}
           <div
-            className="rounded-full bg-white/75"
+            className={`rounded-full ${isLightBackdrop ? 'bg-zinc-900/55' : 'bg-white/75'}`}
             style={{
               width: `${Math.max(18, Math.round(64 * responsiveFactor))}px`,
               height: `${Math.max(2, Math.round(4 * responsiveFactor))}px`,
@@ -392,8 +838,9 @@ export function BoardCanvas({
           )}
         </div>
       )}
+
       {/* Live animated drag-and-drop cursor demonstration inside hero screens */}
-      {showDemoCursor && (
+      {showDemoCursor && boardStyle === 'pinboard' && (
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute z-30 ${
@@ -433,7 +880,6 @@ export function BoardCanvas({
   return (
     <div className={`relative w-full min-w-0 ${className}`}>
       {isLaptop ? (
-        /* Laptop display frame only (no keyboard base) with ultra-thin black bezel & metallic rim */
         <div
           className="relative w-full bg-[#09090b] shadow-[0_32px_68px_-22px_rgba(0,0,0,0.52)] ring-[1.5px] ring-zinc-400/55"
           style={{
@@ -458,16 +904,16 @@ export function BoardCanvas({
         </div>
       )}
 
-      {interactive && showToolbar && selectedGoal && (
+      {interactive && showToolbar && selectedGoal && boardStyle === 'pinboard' && (
         <div
-          className="mt-3 flex flex-wrap items-center justify-center gap-1 border border-zinc-950/15 bg-white px-2.5 py-1.5"
+          className="mt-3 flex flex-wrap items-center justify-center gap-1 border border-zinc-950/15 bg-white px-2.5 py-1.5 dark:border-zinc-700/70 dark:bg-[#1f1d1a]"
           role="toolbar"
           aria-label="Pin transform controls"
         >
           <button
             type="button"
             onClick={() => nudgeSelected({ scale: -0.08 })}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-700 transition hover:bg-white"
+            className="cursor-pin-resize flex h-7 w-7 items-center justify-center rounded-lg text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
             title="Shrink"
           >
             <Minus className="h-3.5 w-3.5" />
@@ -475,16 +921,16 @@ export function BoardCanvas({
           <button
             type="button"
             onClick={() => nudgeSelected({ scale: 0.08 })}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-700 transition hover:bg-white"
+            className="cursor-pin-resize flex h-7 w-7 items-center justify-center rounded-lg text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
             title="Enlarge"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
-          <span className="mx-0.5 h-4 w-px bg-zinc-900/10" />
+          <span className="mx-0.5 h-4 w-px bg-zinc-900/10 dark:bg-white/10" />
           <button
             type="button"
             onClick={() => nudgeSelected({ rotation: -3 })}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-700 transition hover:bg-white"
+            className="cursor-pin-rotate flex h-7 w-7 items-center justify-center rounded-lg text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
             title="Rotate left"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -492,16 +938,16 @@ export function BoardCanvas({
           <button
             type="button"
             onClick={() => nudgeSelected({ rotation: 3 })}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-700 transition hover:bg-white"
+            className="cursor-pin-rotate flex h-7 w-7 items-center justify-center rounded-lg text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
             title="Rotate right"
           >
             <RotateCw className="h-3.5 w-3.5" />
           </button>
-          <span className="mx-0.5 h-4 w-px bg-zinc-900/10" />
+          <span className="mx-0.5 h-4 w-px bg-zinc-900/10 dark:bg-white/10" />
           <button
             type="button"
             onClick={() => onBringToFront?.(selectedGoal.id, device)}
-            className="flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-medium text-zinc-700 transition hover:bg-white"
+            className="flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
             title="Bring to front"
           >
             <Layers className="h-3.5 w-3.5" />
@@ -510,7 +956,7 @@ export function BoardCanvas({
           <button
             type="button"
             onClick={() => onDeleteGoal?.(selectedGoal.id)}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-rose-600 transition hover:bg-rose-50"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50"
             title="Remove pin"
           >
             <Trash2 className="h-3.5 w-3.5" />

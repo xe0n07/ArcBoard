@@ -8,6 +8,13 @@ import {
   generateAirportCode,
   PLACEMENT_BOUNDS,
 } from './boardLogic';
+import {
+  computeGalleryFrameLayout,
+  computeMoodWallLayout,
+  computeScrapbookLayout,
+  getMoodTilePalette,
+  resolveTileKind,
+} from './collageLayout';
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -562,20 +569,442 @@ function drawGoalCard(
   drawPushpin(ctx, 0, pinY, unit * 0.062, goal.pinColor);
 
   if (goal.reached) {
-    ctx.fillStyle = '#047857';
-    ctx.beginPath();
-    ctx.arc(unit * 0.36, -unit * 0.32, unit * 0.08, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = Math.max(2, unit * 0.016);
-    ctx.beginPath();
-    ctx.moveTo(unit * 0.325, -unit * 0.32);
-    ctx.lineTo(unit * 0.35, -unit * 0.292);
-    ctx.lineTo(unit * 0.398, -unit * 0.345);
-    ctx.stroke();
+    drawReachedStamp(ctx, unit * 0.25, -unit * 0.34, Math.max(10, unit * 0.068));
   }
 
   ctx.restore();
+}
+
+function drawReachedStamp(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  fontSize: number
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((-8 * Math.PI) / 180);
+  ctx.font = `800 ${Math.round(fontSize)}px "JetBrains Mono", monospace`;
+  const text = 'REACHED';
+  const tw = ctx.measureText(text).width;
+  const padX = fontSize * 0.52;
+  const padY = fontSize * 0.28;
+  const bw = tw + padX * 2;
+  const bh = fontSize + padY * 2;
+
+  ctx.fillStyle = 'rgba(250, 248, 242, 0.94)';
+  drawRoundedRect(ctx, -bw / 2, -bh / 2, bw, bh, 4);
+  ctx.fill();
+  ctx.strokeStyle = '#065f46';
+  ctx.lineWidth = Math.max(1.5, fontSize * 0.14);
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#064e3b';
+  ctx.fillText(text, 0, 1);
+  ctx.restore();
+}
+
+function drawWrappedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  cy: number,
+  maxWidth: number,
+  lineHeight: number,
+  maxLines: number,
+  align: CanvasTextAlign = 'center'
+) {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return;
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth || !current) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = word;
+      if (lines.length === maxLines - 1) break;
+    }
+  }
+  if (current) lines.push(current);
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  const startY = cy - ((lines.length - 1) * lineHeight) / 2;
+  lines.forEach((line, i) => {
+    ctx.fillText(line, cx, startY + i * lineHeight, maxWidth);
+  });
+}
+
+function drawTornPolygon(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  seed: number
+) {
+  const steps = 10;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  for (let i = 1; i <= steps; i += 1) {
+    const px = x + (w * i) / steps;
+    const py = y + Math.sin(seed + i * 3.1) * Math.min(6, h * 0.015);
+    ctx.lineTo(px, py);
+  }
+  for (let i = 1; i <= steps; i += 1) {
+    const px = x + w + Math.sin(seed + 11 + i * 2.7) * Math.min(6, w * 0.015);
+    const py = y + (h * i) / steps;
+    ctx.lineTo(px, py);
+  }
+  for (let i = steps - 1; i >= 0; i -= 1) {
+    const px = x + (w * i) / steps;
+    const py = y + h + Math.cos(seed + 23 + i * 3.4) * Math.min(6, h * 0.015);
+    ctx.lineTo(px, py);
+  }
+  for (let i = steps - 1; i >= 0; i -= 1) {
+    const px = x + Math.cos(seed + 37 + i * 2.9) * Math.min(6, w * 0.015);
+    const py = y + (h * i) / steps;
+    ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+const WORD_SWATCHES = ['#f5f0e6', '#ebe4d6', '#e6e9e3', '#efe5dc', '#e9e7e2'];
+const SCRAPBOOK_CARDS = ['#f7f3ea', '#ede7db', '#e6e9e2', '#f1e7e1', '#e8e4ec'];
+
+function drawGalleryFrameBoard(
+  ctx: CanvasRenderingContext2D,
+  board: BoardState,
+  imgMap: Map<string, HTMLImageElement | null>,
+  width: number,
+  height: number,
+  device: DeviceTarget
+) {
+  // Warm plaster gallery wall background
+  const wallGrad = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.36,
+    width * 0.08,
+    width * 0.5,
+    height * 0.5,
+    Math.max(width, height) * 0.78
+  );
+  wallGrad.addColorStop(0, '#f4efe6');
+  wallGrad.addColorStop(0.65, '#e8e0d3');
+  wallGrad.addColorStop(1, '#d8cebd');
+  ctx.fillStyle = wallGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  const { frame, centerpiece, tiles } = computeGalleryFrameLayout(board.goals.length, device, 'lock');
+  const fx = frame.x * width;
+  const fy = frame.y * height;
+  const fw = frame.w * width;
+  const fh = frame.h * height;
+  const framePad = device === 'mobile' ? Math.round(width * 0.022) : Math.round(height * 0.024);
+
+  // Outer frame shadow & matte black frame
+  ctx.save();
+  ctx.shadowColor = 'rgba(20,16,12,0.38)';
+  ctx.shadowBlur = device === 'mobile' ? 42 : 48;
+  ctx.shadowOffsetY = device === 'mobile' ? 18 : 20;
+  ctx.fillStyle = '#141210';
+  ctx.fillRect(fx - framePad, fy - framePad, fw + framePad * 2, fh + framePad * 2);
+  ctx.restore();
+
+  ctx.fillStyle = '#141210';
+  ctx.fillRect(fx, fy, fw, fh);
+
+  // Collage tiles
+  for (const tile of tiles) {
+    const goal = board.goals[tile.goalIndex];
+    if (!goal) continue;
+    const x = tile.x * width;
+    const y = tile.y * height;
+    const w = tile.w * width;
+    const h = tile.h * height;
+    const kind = resolveTileKind(goal, tile.goalIndex);
+    const img = goal.imageUrl ? imgMap.get(goal.imageUrl) || null : null;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+
+    if (kind === 'photo' && img) {
+      drawImageCover(ctx, img, x, y, w, h);
+      ctx.fillStyle = 'rgba(32, 22, 12, 0.08)';
+      ctx.fillRect(x, y, w, h);
+      const scrim = ctx.createLinearGradient(0, y + h * 0.55, 0, y + h);
+      scrim.addColorStop(0, 'rgba(0,0,0,0)');
+      scrim.addColorStop(1, 'rgba(0,0,0,0.62)');
+      ctx.fillStyle = scrim;
+      ctx.fillRect(x, y + h * 0.55, w, h * 0.45);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillStyle = 'rgba(255,252,246,0.96)';
+      ctx.font = `italic 500 ${Math.max(18, Math.round(Math.min(w, h) * 0.14))}px "Playfair Display", Georgia, serif`;
+      ctx.fillText(goal.title.slice(0, 20), x + w * 0.07, y + h * 0.93, w * 0.86);
+    } else {
+      ctx.fillStyle = WORD_SWATCHES[tile.goalIndex % WORD_SWATCHES.length];
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#231f1b';
+      const fontSize = Math.max(
+        18,
+        Math.round(Math.min(w, h) * (kind === 'quote' ? 0.125 : 0.185))
+      );
+      ctx.font = `italic 500 ${fontSize}px "Playfair Display", Georgia, serif`;
+      drawWrappedText(ctx, goal.title, x + w / 2, y + h / 2, w * 0.82, fontSize * 1.18, 3);
+    }
+
+    if (goal.reached) {
+      drawReachedStamp(ctx, x + w * 0.74, y + h * 0.16, Math.max(13, Math.min(w, h) * 0.08));
+    }
+    ctx.restore();
+  }
+
+  // Centerpiece cream italic serif year card
+  const cx = centerpiece.x * width;
+  const cy = centerpiece.y * height;
+  const cw = centerpiece.w * width;
+  const ch = centerpiece.h * height;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.28)';
+  ctx.shadowBlur = 24;
+  ctx.fillStyle = '#f6f1e6';
+  ctx.fillRect(cx, cy, cw, ch);
+  ctx.restore();
+
+  const yearText = (board.year || '2027').trim().slice(0, 8);
+  const yearSize = Math.round(Math.min(cw * 0.36, ch * 0.44));
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1d1a16';
+  ctx.font = `italic 500 ${yearSize}px "Playfair Display", Georgia, serif`;
+  const hasTitle = board.showTitle && board.title.trim().length > 0;
+  ctx.fillText(yearText, cx + cw / 2, cy + ch / 2 - (hasTitle ? yearSize * 0.16 : 0), cw * 0.88);
+  if (hasTitle) {
+    ctx.fillStyle = '#5e554a';
+    ctx.font = `600 ${Math.max(16, Math.round(yearSize * 0.22))}px "JetBrains Mono", monospace`;
+    ctx.fillText(
+      board.title.trim().toUpperCase().slice(0, 22),
+      cx + cw / 2,
+      cy + ch / 2 + yearSize * 0.42,
+      cw * 0.86
+    );
+  }
+}
+
+function drawMoodWallBoard(
+  ctx: CanvasRenderingContext2D,
+  board: BoardState,
+  imgMap: Map<string, HTMLImageElement | null>,
+  width: number,
+  height: number,
+  device: DeviceTarget
+) {
+  ctx.fillStyle = '#121110';
+  ctx.fillRect(0, 0, width, height);
+
+  const { tiles } = computeMoodWallLayout(board.goals.length, device, 'lock');
+  for (const tile of tiles) {
+    const goal = board.goals[tile.goalIndex];
+    if (!goal) continue;
+    const x = tile.x * width;
+    const y = tile.y * height;
+    const w = tile.w * width;
+    const h = tile.h * height;
+    const kind = resolveTileKind(goal, tile.goalIndex);
+    const palette = getMoodTilePalette(tile.goalIndex);
+    const img = goal.imageUrl ? imgMap.get(goal.imageUrl) || null : null;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.fillStyle = palette.bg;
+    ctx.fillRect(x, y, w, h);
+
+    if (kind === 'photo' && img) {
+      drawImageCover(ctx, img, x, y, w, h);
+      const scrim = ctx.createLinearGradient(0, y + h * 0.5, 0, y + h);
+      scrim.addColorStop(0, 'rgba(0,0,0,0)');
+      scrim.addColorStop(1, 'rgba(0,0,0,0.78)');
+      ctx.fillStyle = scrim;
+      ctx.fillRect(x, y + h * 0.5, w, h * 0.5);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `700 ${Math.max(20, Math.round(Math.min(w, h) * 0.14))}px "Bricolage Grotesque", sans-serif`;
+      ctx.fillText(goal.title.slice(0, 22), x + w * 0.07, y + h * 0.92, w * 0.86);
+    } else if (kind === 'word') {
+      ctx.fillStyle = palette.ink;
+      const fs = Math.max(24, Math.round(Math.min(w, h) * 0.22));
+      ctx.font = `800 ${fs}px "Bricolage Grotesque", sans-serif`;
+      drawWrappedText(ctx, goal.title.toUpperCase(), x + w / 2, y + h / 2, w * 0.84, fs * 0.98, 2);
+    } else {
+      ctx.fillStyle = palette.ink;
+      const fs = Math.max(18, Math.round(Math.min(w, h) * 0.12));
+      ctx.font = `italic 500 ${fs}px "Playfair Display", Georgia, serif`;
+      drawWrappedText(ctx, `\u201C${goal.title}\u201D`, x + w * 0.1, y + h * 0.44, w * 0.8, fs * 1.24, 4, 'left');
+      if (goal.subtitle) {
+        ctx.fillStyle = palette.muted;
+        ctx.textAlign = 'left';
+        ctx.font = `600 ${Math.max(13, Math.round(fs * 0.56))}px "JetBrains Mono", monospace`;
+        ctx.fillText(goal.subtitle.toUpperCase().slice(0, 28), x + w * 0.1, y + h * 0.86, w * 0.8);
+      }
+    }
+
+    if (goal.reached) {
+      drawReachedStamp(ctx, x + w * 0.74, y + h * 0.14, Math.max(13, Math.min(w, h) * 0.08));
+    }
+    ctx.restore();
+  }
+}
+
+function drawScrapbookBoard(
+  ctx: CanvasRenderingContext2D,
+  board: BoardState,
+  imgMap: Map<string, HTMLImageElement | null>,
+  width: number,
+  height: number,
+  device: DeviceTarget
+) {
+  // Warm cream craft paper background with subtle grain
+  ctx.fillStyle = '#f2ece1';
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = 'rgba(84,68,48,0.035)';
+  const step = Math.max(16, Math.round(Math.min(width, height) / 70));
+  for (let y = 0; y < height; y += step) {
+    for (let x = 0; x < width; x += step) {
+      const h = Math.sin(x * 12.9 + y * 78.2) * 43758.5;
+      if (h - Math.floor(h) > 0.72) {
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+  }
+
+  // Cut-paper title banner
+  const yearText = (board.year || '2027').trim().slice(0, 8);
+  const titleLabel = (board.showTitle && board.title.trim() ? board.title.trim() : `My ${yearText}`).slice(0, 26);
+  const words = titleLabel.split(/\s+/).filter(Boolean);
+  const bannerY = device === 'mobile' ? height * 0.245 : height * 0.245;
+  const wordSize = device === 'mobile' ? Math.round(width * 0.048) : Math.round(height * 0.042);
+
+  let totalW = 0;
+  const wordWidths = words.map((word, idx) => {
+    ctx.font =
+      idx % 2 === 0
+        ? `800 ${wordSize}px "Bricolage Grotesque", sans-serif`
+        : `italic 500 ${wordSize}px "Playfair Display", Georgia, serif`;
+    const ww = ctx.measureText(idx % 2 === 0 ? word.toUpperCase() : word).width + wordSize * 0.9;
+    totalW += ww + wordSize * 0.35;
+    return ww;
+  });
+  let cursorX = width / 2 - (totalW - wordSize * 0.35) / 2;
+  words.forEach((word, idx) => {
+    const ww = wordWidths[idx];
+    const wh = wordSize * 1.48;
+    ctx.save();
+    ctx.translate(cursorX + ww / 2, bannerY);
+    ctx.rotate(((idx % 2 === 0 ? -2.2 : 2.2) * Math.PI) / 180);
+    ctx.shadowColor = 'rgba(0,0,0,0.16)';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = idx % 2 === 0 ? '#191614' : '#f4e9d5';
+    ctx.fillRect(-ww / 2, -wh / 2, ww, wh);
+    ctx.shadowColor = 'transparent';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = idx % 2 === 0 ? '#f8f4eb' : '#231d17';
+    ctx.font =
+      idx % 2 === 0
+        ? `800 ${wordSize}px "Bricolage Grotesque", sans-serif`
+        : `italic 500 ${wordSize}px "Playfair Display", Georgia, serif`;
+    ctx.fillText(idx % 2 === 0 ? word.toUpperCase() : word, 0, 1);
+    ctx.restore();
+    cursorX += ww + wordSize * 0.35;
+  });
+
+  // Scrapbook cards with torn edges & masking tape
+  const { tiles } = computeScrapbookLayout(board.goals.length, device, 'lock');
+  for (const tile of tiles) {
+    const goal = board.goals[tile.goalIndex];
+    if (!goal) continue;
+    const w = tile.w * width;
+    const h = tile.h * height;
+    const cx = (tile.x + tile.w / 2) * width;
+    const cy = (tile.y + tile.h / 2) * height;
+    const kind = resolveTileKind(goal, tile.goalIndex);
+    const img = goal.imageUrl ? imgMap.get(goal.imageUrl) || null : null;
+    const pad = Math.min(w, h) * 0.055;
+    const isTorn = tile.goalIndex % 3 === 1;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((tile.rotation * Math.PI) / 180);
+    ctx.shadowColor = 'rgba(32,24,16,0.28)';
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 8;
+
+    ctx.fillStyle = SCRAPBOOK_CARDS[tile.goalIndex % SCRAPBOOK_CARDS.length];
+    if (isTorn) {
+      drawTornPolygon(ctx, -w / 2, -h / 2, w, h, tile.goalIndex * 7.3);
+      ctx.fill();
+    } else {
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+    }
+    ctx.shadowColor = 'transparent';
+
+    if (kind === 'photo' && img) {
+      const innerX = -w / 2 + pad;
+      const innerY = -h / 2 + pad;
+      const innerW = w - pad * 2;
+      const innerH = h - pad * 2 - Math.min(w, h) * 0.16;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(innerX, innerY, innerW, innerH);
+      ctx.clip();
+      drawImageCover(ctx, img, innerX, innerY, innerW, innerH);
+      ctx.restore();
+      ctx.fillStyle = '#1f1b17';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${Math.max(18, Math.round(Math.min(w, h) * 0.13))}px "Caveat", cursive`;
+      ctx.fillText(goal.title.slice(0, 22), 0, h / 2 - pad * 1.6, innerW);
+    } else {
+      ctx.fillStyle = '#241f1a';
+      const fs = Math.max(20, Math.round(Math.min(w, h) * 0.15));
+      ctx.font = `700 ${fs}px "Caveat", cursive`;
+      drawWrappedText(ctx, goal.title, 0, -fs * 0.1, w * 0.8, fs * 1.08, 3);
+      if (goal.subtitle) {
+        ctx.fillStyle = '#6e6457';
+        ctx.textAlign = 'center';
+        ctx.font = `600 ${Math.max(12, Math.round(fs * 0.42))}px "JetBrains Mono", monospace`;
+        ctx.fillText(goal.subtitle.toUpperCase().slice(0, 22), 0, h * 0.34, w * 0.82);
+      }
+    }
+
+    // Translucent masking tape strip
+    ctx.save();
+    ctx.rotate(((tile.goalIndex % 2 === 0 ? -4 : 5) * Math.PI) / 180);
+    ctx.fillStyle = 'rgba(232, 222, 198, 0.82)';
+    ctx.strokeStyle = 'rgba(130, 114, 92, 0.25)';
+    ctx.lineWidth = 1;
+    const tw = w * 0.34;
+    const th = Math.max(14, Math.min(w, h) * 0.09);
+    ctx.fillRect(-tw / 2, -h / 2 - th * 0.45, tw, th);
+    ctx.strokeRect(-tw / 2, -h / 2 - th * 0.45, tw, th);
+    ctx.restore();
+
+    if (goal.reached) {
+      drawReachedStamp(ctx, w * 0.26, -h * 0.34, Math.max(13, Math.min(w, h) * 0.08));
+    }
+
+    ctx.restore();
+  }
 }
 
 // Always full-HD, ZERO watermark
@@ -592,10 +1021,6 @@ export async function renderBoardCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Could not initialize canvas');
 
-  const theme = THEME_MAP[board.theme];
-  drawThemeSurface(ctx, width, height, board.theme);
-  drawBoardTitle(ctx, board, width, height, device, theme.isDark);
-
   const uniqueUrls = Array.from(
     new Set(board.goals.map((g) => g.imageUrl).filter((u): u is string => Boolean(u)))
   );
@@ -603,6 +1028,24 @@ export async function renderBoardCanvas(
     uniqueUrls.map(async (url) => [url, await loadImage(url)] as const)
   );
   const imgMap = new Map<string, HTMLImageElement | null>(loadedEntries);
+
+  const boardStyle = board.boardStyle || 'pinboard';
+  if (boardStyle === 'gallery_frame') {
+    drawGalleryFrameBoard(ctx, board, imgMap, width, height, device);
+    return canvas;
+  }
+  if (boardStyle === 'mood_wall') {
+    drawMoodWallBoard(ctx, board, imgMap, width, height, device);
+    return canvas;
+  }
+  if (boardStyle === 'scrapbook') {
+    drawScrapbookBoard(ctx, board, imgMap, width, height, device);
+    return canvas;
+  }
+
+  const theme = THEME_MAP[board.theme];
+  drawThemeSurface(ctx, width, height, board.theme);
+  drawBoardTitle(ctx, board, width, height, device, theme.isDark);
 
   const unit =
     device === 'mobile'
