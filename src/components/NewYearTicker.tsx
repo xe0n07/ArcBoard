@@ -17,12 +17,21 @@ function TickerTrack({ ariaHidden = false }: { ariaHidden?: boolean }) {
       className="new-year-ticker-group flex shrink-0 items-center gap-7 pr-7"
       aria-hidden={ariaHidden || undefined}
     >
-      {TICKER_ITEMS.map((item, idx) => (
-        <span key={`${ariaHidden ? 'b' : 'a'}-${idx}`} className="inline-flex items-center gap-7 whitespace-nowrap">
-          <span className="text-[10px] font-semibold tracking-[0.03em] sm:text-[10.5px]">{item}</span>
-          <span className="inline-block h-1 w-1 rounded-full bg-current opacity-40" aria-hidden="true" />
-        </span>
-      ))}
+      {TICKER_ITEMS.map((item, idx) => {
+        const isNewYearGreeting = item.includes('Happy New Year');
+        return (
+          <span key={`${ariaHidden ? 'b' : 'a'}-${idx}`} className="inline-flex items-center gap-7 whitespace-nowrap">
+            <span
+              className={`text-[10px] tracking-[0.03em] sm:text-[10.5px] ${
+                isNewYearGreeting ? 'font-extrabold' : 'font-semibold'
+              }`}
+            >
+              {item}
+            </span>
+            <span className="inline-block h-1 w-1 rounded-full bg-current opacity-40" aria-hidden="true" />
+          </span>
+        );
+      })}
     </div>
   );
 }

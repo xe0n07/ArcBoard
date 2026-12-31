@@ -834,7 +834,7 @@ export const SHOWCASE_TEMPLATES: ShowcaseTemplate[] = [
   {
     id: 'tpl-mood-wall',
     title: 'Mood Wall Mosaic',
-    boardTitle: 'LOCK IN',
+    boardTitle: '2027 Goals',
     persona: 'Builder Mindset',
     boardStyle: 'mood_wall',
     theme: 'midnight_grid',

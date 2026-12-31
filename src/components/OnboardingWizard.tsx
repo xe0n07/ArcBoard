@@ -66,7 +66,7 @@ export function OnboardingWizard({
   ]);
   const [pickedStyle, setPickedStyle] = useState<BoardStyleId>(initialBoardStyle);
   const [pickedTheme, setPickedTheme] = useState<BoardThemeId>(initialTheme);
-  const [pickedTitle, setPickedTitle] = useState(initialTitle || 'LOCK IN');
+  const [pickedTitle, setPickedTitle] = useState(initialTitle || '2027 Goals');
   const [activeIndex, setActiveIndex] = useState(0);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
@@ -138,7 +138,7 @@ export function OnboardingWizard({
       })
     );
     onGenerateBoard({
-      title: sanitizeBoardTitle(pickedTitle) || 'LOCK IN',
+      title: sanitizeBoardTitle(pickedTitle) || '2027 Goals',
       boardStyle: pickedStyle,
       theme: pickedTheme,
       goals: generatedGoals,
@@ -382,7 +382,7 @@ export function OnboardingWizard({
                   value={pickedTitle}
                   maxLength={32}
                   onChange={(e) => setPickedTitle(sanitizeBoardTitle(e.target.value))}
-                  placeholder="e.g. LOCK IN"
+                  placeholder="e.g. 2027 Goals"
                   className="mt-2 w-full border-b-2 border-zinc-950 bg-transparent px-0 py-2 font-display text-2xl font-extrabold text-zinc-950 outline-none placeholder:text-zinc-400 dark:border-[#f5f2ec] dark:text-[#f5f2ec]"
                 />
                 <p className="mt-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">

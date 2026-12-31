@@ -40,6 +40,8 @@ interface ShareModalProps {
   onClose: () => void;
   onUpdateRevealDate: (revealDate: string) => void;
   onSaveBlurredSnapshot: (snapshotDataUrl: string) => void;
+  onBeforeExport?: () => boolean;
+  onExportComplete?: () => void;
 }
 
 const BLUR_STYLES: Array<{ id: BlurStyleId; label: string; hint: string }> = [
@@ -70,6 +72,8 @@ export function ShareModal({
   onClose,
   onUpdateRevealDate,
   onSaveBlurredSnapshot,
+  onBeforeExport,
+  onExportComplete,
 }: ShareModalProps) {
   const [tab, setTab] = useState<ShareTab>(initialTab);
   const [blurStyle, setBlurStyle] = useState<BlurStyleId>('smear');
@@ -202,6 +206,7 @@ export function ShareModal({
       .replace(/^-|-$/g, '') || 'arcboard';
 
   const handleDownloadBlurred = async () => {
+    if (onBeforeExport && !onBeforeExport()) return;
     setDownloading('blur');
     try {
       const sourceDevice = blurAspect === '9:16' ? 'mobile' : 'laptop';
@@ -242,6 +247,7 @@ export function ShareModal({
         theme: board.theme,
         detail: `blur_${blurStyle}_${blurAspect}`,
       });
+      onExportComplete?.();
     } finally {
       setDownloading(null);
     }
@@ -249,6 +255,7 @@ export function ShareModal({
 
   const handleDownloadThenNow = async () => {
     if (!thenNowUrl) return;
+    if (onBeforeExport && !onBeforeExport()) return;
     setDownloading('then_now');
     try {
       const link = document.createElement('a');
@@ -256,6 +263,7 @@ export function ShareModal({
       link.download = `${slug}-reveal-${board.year || '2027'}.png`;
       link.click();
       void trackEvent('share_open', { theme: board.theme, detail: 'then_vs_now' });
+      onExportComplete?.();
     } finally {
       setDownloading(null);
     }
@@ -273,6 +281,7 @@ export function ShareModal({
   };
 
   const handleDownloadShare = async (format: ShareGraphicFormat) => {
+    if (onBeforeExport && !onBeforeExport()) return;
     setDownloading(format);
     try {
       await downloadShareGraphic(board, format);
@@ -280,12 +289,14 @@ export function ShareModal({
         theme: board.theme,
         detail: format,
       });
+      onExportComplete?.();
     } finally {
       setDownloading(null);
     }
   };
 
   const handleDownloadBothCarousel = async () => {
+    if (onBeforeExport && !onBeforeExport()) return;
     setDownloading('carousel_both');
     try {
       await downloadShareGraphic(board, 'x_carousel_1');
@@ -295,12 +306,14 @@ export function ShareModal({
         theme: board.theme,
         detail: 'x_carousel_pair',
       });
+      onExportComplete?.();
     } finally {
       setDownloading(null);
     }
   };
 
   const handleDownloadPdf = async (orientation: 'landscape' | 'portrait') => {
+    if (onBeforeExport && !onBeforeExport()) return;
     setDownloading(`pdf_${orientation}`);
     try {
       await downloadBoardPdf(board, orientation);
@@ -308,6 +321,7 @@ export function ShareModal({
         theme: board.theme,
         detail: orientation,
       });
+      onExportComplete?.();
     } finally {
       setDownloading(null);
     }
