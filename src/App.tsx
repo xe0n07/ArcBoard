@@ -116,8 +116,8 @@ const FAQ_ITEMS = [
     a: 'No. Photos you upload stay inside your browser storage on your device. Auto-fetched web photos load only in memory and clear on refresh.',
   },
   {
-    q: 'Is ArcBoard really free with no watermark?',
-    a: 'Yes. Every phone wallpaper (1206 × 2622), Laptop HD wallpaper (2560 × 1440), blurred teaser, social graphic, and printable A4 PDF exports free with no watermark and no sign-up.',
+    q: 'What formats can I export from ArcBoard?',
+    a: 'Every phone lock screen (1206 × 2622), Laptop HD wallpaper (2560 × 1440), blurred teaser, social graphic, and printable A4 PDF exports at full resolution directly in your browser.',
   },
   {
     q: 'Will switching board styles delete my goals?',
@@ -588,7 +588,7 @@ export default function App() {
               </h1>
 
               <p className="mt-5 max-w-xl text-base leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-lg">
-                Turn your goals into calm pinboards, gallery frames, mood walls, and scrapbooks for your phone and laptop. Free, with no watermark and no sign-up.
+                Turn your goals into calm pinboards, gallery frames, mood walls, and scrapbooks for your phone and laptop.
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-2.5">
@@ -1211,7 +1211,7 @@ export default function App() {
                     title: 'Phone Lock Screen',
                     size: '1206 × 2622 px',
                     format: 'PNG',
-                    note: 'Safe top clock zone, watermark free.',
+                    note: 'Safe top clock zone, full resolution.',
                   },
                   {
                     index: '02',
@@ -1302,7 +1302,18 @@ export default function App() {
       <footer className="w-full border-t border-zinc-950/12 bg-white px-5 py-10 dark:border-zinc-800 dark:bg-[#141311] sm:px-8 lg:px-12 xl:px-16">
         <div className="flex flex-col items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400 sm:flex-row">
           <BrandWordmark size="sm" />
-          <p>Free vision board wallpapers for phone, laptop, print, and blurred reveals</p>
+          <p className="text-center">Vision board wallpapers for phone, laptop, print, and blurred reveals</p>
+          <p className="whitespace-nowrap">
+            Developed by:{' '}
+            <a
+              href="https://x.com/Ujjwal733417"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-zinc-950 underline decoration-zinc-400 underline-offset-4 transition hover:decoration-zinc-950 dark:text-white dark:decoration-zinc-500 dark:hover:decoration-white"
+            >
+              Ujjwal Subedi
+            </a>
+          </p>
         </div>
       </footer>
 

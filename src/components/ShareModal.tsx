@@ -190,10 +190,10 @@ export function ShareModal({
     tab === 'blur'
       ? buildBlurCaption(board.year || '2027', revealDate)
       : tab === 'ig_story'
-      ? `Mapped out the year I'm building on ArcBoard. Free lock screen wallpaper at arcboard.archid.tech.`
+      ? `Mapped out the year I'm building on ArcBoard at arcboard.archid.tech.`
       : tab === 'x_carousel'
-      ? `Swipe through my ${board.year || '2027'} vision board. Laptop wallpaper first, phone lock screen second. Made free on ArcBoard.`
-      : `Mapped out the year I'm building on ArcBoard. Free wallpaper at arcboard.archid.tech.`;
+      ? `Swipe through my ${board.year || '2027'} vision board. Laptop wallpaper first, phone lock screen second. Made on ArcBoard.`
+      : `Mapped out the year I'm building on ArcBoard at arcboard.archid.tech.`;
 
   const slug =
     (board.title || 'arcboard')
@@ -349,7 +349,7 @@ export function ShareModal({
           Share &amp; export your board
         </h3>
         <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
-          Post a blurred teaser now and reveal the real board on your chosen date. Free, zero watermark.
+          Post a blurred teaser now and reveal the real board on your chosen date.
         </p>
 
         {/* Format tabs */}

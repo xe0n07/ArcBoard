@@ -146,7 +146,11 @@ export function GoalCard({ goal, isSelected = false, compact = false }: GoalCard
             />
           )}
           <div className="min-w-0 text-left">
-            <div className="truncate font-display text-[12px] font-extrabold uppercase leading-tight tracking-tight">
+            <div
+              className={`font-display font-extrabold uppercase leading-[1.08] tracking-[-0.02em] ${
+                goal.title.length > 10 ? 'text-[10px]' : 'text-[11.5px]'
+              }`}
+            >
               {goal.title}
             </div>
             <div className="mt-0.5 truncate font-mono text-[7.5px] font-semibold text-zinc-500 tabular-nums">

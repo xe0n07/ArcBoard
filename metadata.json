@@ -1,6 +1,6 @@
 {
   "name": "ArcBoard",
-  "description": "Free pinboard and blueprint vision board wallpapers for your phone and MacBook.",
+  "description": "Pinboard and blueprint vision board wallpapers for your phone and laptop.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
