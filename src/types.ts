@@ -1,9 +1,11 @@
 export type BoardThemeId =
+  | 'mat_green'
+  | 'blueprint_blue'
+  | 'drafting_white'
+  | 'terracotta'
+  | 'midnight_grid'
   | 'walnut'
-  | 'obsidian'
   | 'linen'
-  | 'drafting'
-  | 'titanium'
   | 'oxblood';
 
 export type CardStyleId =
@@ -33,17 +35,17 @@ export type DeviceTarget = 'mobile' | 'laptop';
 export type StudioViewMode = 'dual' | 'mobile' | 'laptop';
 
 export interface ItemPlacement {
-  x: number; // percentage 0..100 (center)
-  y: number; // percentage 0..100 (center)
-  rotation: number; // degrees
-  scale: number; // multiplier 0.55..1.55
+  x: number;
+  y: number;
+  rotation: number;
+  scale: number;
   zIndex: number;
 }
 
 export interface GoalItem {
   id: string;
   title: string;
-  date: string; // YYYY-MM-DD
+  date: string;
   bucket: GoalBucket;
   style: CardStyleId;
   imageUrl?: string;
@@ -62,8 +64,6 @@ export interface BoardState {
   titleStyle: BoardTitleStyle;
   theme: BoardThemeId;
   goals: GoalItem[];
-  hdUnlocked: boolean;
-  unlockedAt?: string;
 }
 
 export interface ThemeMeta {
@@ -71,6 +71,7 @@ export interface ThemeMeta {
   label: string;
   surfaceClass: string;
   isDark: boolean;
+  isGrid: boolean;
   swatchGradient: string;
   description: string;
   frameAccent: string;

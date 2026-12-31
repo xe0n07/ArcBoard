@@ -36,6 +36,52 @@ service cloud.firestore {
         && theme in ['frost', 'graphite', 'alabaster', 'dusk', 'eucalyptus', 'linen'];
     }
 
+    function isValidArcBoardTheme(theme) {
+      return theme is string
+        && theme in [
+          'mat_green',
+          'blueprint_blue',
+          'drafting_white',
+          'terracotta',
+          'midnight_grid',
+          'walnut',
+          'linen',
+          'oxblood'
+        ];
+    }
+
+    function isValidSiteEventType(eventType) {
+      return eventType is string
+        && eventType in [
+          'page_view',
+          'theme_change',
+          'wizard_generate',
+          'template_load',
+          'download_phone',
+          'download_laptop',
+          'download_ig_story',
+          'download_x_post',
+          'share_open'
+        ];
+    }
+
+    function isValidSiteEvent(data) {
+      return isValidSiteEventType(data.eventType)
+        && data.sessionId is string
+        && data.sessionId.size() >= 8
+        && data.sessionId.size() <= 64
+        && data.sessionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidArcBoardTheme(data.theme)
+        && data.device is string
+        && data.device in ['desktop', 'mobile', 'tablet']
+        && data.path is string
+        && data.path.size() >= 1
+        && data.path.size() <= 64
+        && data.detail is string
+        && data.detail.size() <= 64
+        && data.createdAt is timestamp;
+    }
+
     // Validation blueprint for UserProfile (shared on create & update; no existing()/diff() inside)
     function isValidUserProfile(data) {
       return data.uid is string
@@ -73,6 +119,18 @@ service cloud.firestore {
         && (data.goals.size() == 0 || data.goals[0] is map)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    // ---- Append-only anonymous visitor analytics (write-only; zero public reads) ----
+    match /site_events/{eventId} {
+      allow get, list: if false;
+      allow update, delete: if false;
+
+      allow create: if isValidId(eventId)
+        && isValidSiteEvent(incoming())
+        && incoming().keys().hasAll(['eventType', 'sessionId', 'theme', 'device', 'path', 'detail', 'createdAt'])
+        && incoming().keys().hasOnly(['eventType', 'sessionId', 'theme', 'device', 'path', 'detail', 'createdAt'])
+        && incoming().createdAt == request.time;
     }
 
     // ---- Private User Profiles (PII isolated to owner) ----

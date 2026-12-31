@@ -1,7 +1,5 @@
 import {
   Award,
-  CheckCircle2,
-  Circle,
   Compass,
   Dumbbell,
   FileText,
@@ -279,7 +277,7 @@ export function GoalEditorPanel({
             onClick={() => {
               const created = createGoalItem({
                 title: idea.title,
-                date: '2027-10-15',
+                date: idea.defaultDate || '2027-10-15',
                 bucket: idea.bucket,
                 style: idea.style,
                 pinColor: idea.pinColor,
@@ -292,7 +290,7 @@ export function GoalEditorPanel({
               onAddGoal(created);
               onSelectGoal(created.id);
             }}
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-zinc-900/8 bg-white/60 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-white"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-zinc-900/10 bg-white/75 px-2.5 py-1.5 text-[11px] font-medium text-zinc-800 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
           >
             <Plus className="h-3 w-3 text-zinc-500" />
             <span>{idea.title}</span>
@@ -342,16 +340,21 @@ export function GoalEditorPanel({
                       onChange={(e) => onUpdateGoal(goal.id, { title: e.target.value })}
                       className="w-full bg-transparent font-display text-sm font-bold text-zinc-900 outline-none focus:underline"
                     />
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
-                      <input
-                        type="date"
-                        value={goal.date}
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
+                      <label
                         onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => onUpdateGoal(goal.id, { date: e.target.value })}
-                        className="bg-transparent font-mono text-[11px] tabular-nums outline-none"
-                      />
-                      <span className="text-zinc-300">·</span>
-                      <span className="font-mono text-[10px] tabular-nums text-zinc-600">
+                        className="inline-flex items-center rounded-lg border border-zinc-900/10 bg-zinc-50 px-2 py-0.5 font-mono text-[11px] text-zinc-700 transition hover:border-zinc-900/25"
+                        title="Pick target date"
+                      >
+                        <input
+                          type="date"
+                          value={goal.date}
+                          aria-label={`Target date for ${goal.title}`}
+                          onChange={(e) => onUpdateGoal(goal.id, { date: e.target.value })}
+                          className="bg-transparent font-mono text-[11px] tabular-nums outline-none"
+                        />
+                      </label>
+                      <span className="font-mono text-[10px] font-medium tabular-nums text-zinc-500">
                         {formatDaysLeftLabel(goal.date)}
                       </span>
                     </div>
@@ -465,23 +468,6 @@ export function GoalEditorPanel({
                         })}
                       </div>
                     )}
-
-                    <button
-                      type="button"
-                      onClick={() => onUpdateGoal(goal.id, { reached: !goal.reached })}
-                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1 text-[11px] font-semibold transition ${
-                        goal.reached
-                          ? 'bg-emerald-700 text-white'
-                          : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
-                      }`}
-                    >
-                      {goal.reached ? (
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                      ) : (
-                        <Circle className="h-3.5 w-3.5" />
-                      )}
-                      <span>{goal.reached ? 'Achieved' : 'Mark done'}</span>
-                    </button>
                   </div>
                 </div>
               )}

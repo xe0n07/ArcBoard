@@ -20,8 +20,8 @@ interface BoardCanvasProps {
   device: DeviceTarget;
   previewMode?: PreviewMode;
   interactive?: boolean;
-  showWatermark?: boolean;
   showToolbar?: boolean;
+  showDemoCursor?: boolean;
   selectedGoalId?: string | null;
   onSelectGoal?: (id: string | null) => void;
   onUpdatePlacement?: (id: string, device: DeviceTarget, next: ItemPlacement) => void;
@@ -35,8 +35,8 @@ export function BoardCanvas({
   device,
   previewMode = 'lock',
   interactive = false,
-  showWatermark = false,
   showToolbar = true,
+  showDemoCursor = false,
   selectedGoalId = null,
   onSelectGoal,
   onUpdatePlacement,
@@ -148,7 +148,7 @@ export function BoardCanvas({
   const renderedBoardTitle = showBoardTitle ? (
     <div
       className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-[6%]"
-      style={{ top: isLaptop ? (previewMode === 'lock' ? '23%' : '8%') : previewMode === 'lock' ? '23.5%' : '8%' }}
+      style={{ top: isLaptop ? (previewMode === 'lock' ? '26.5%' : '8%') : previewMode === 'lock' ? '24%' : '8%' }}
     >
       {board.titleStyle === 'plate' ? (
         <div
@@ -199,26 +199,18 @@ export function BoardCanvas({
         isLaptop ? 'aspect-[16/10]' : 'aspect-[9/19.5]'
       }`}
     >
-      {/* Subtle overhead gallery light */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.14),transparent_62%),radial-gradient(ellipse_at_center,transparent_50%,rgba(0,0,0,0.22)_100%)]" />
-
-      {/* Preview watermark */}
-      {showWatermark && (
-        <div className="preview-watermark-grid pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
-          <div
-            className={`-rotate-[24deg] rounded-md px-3 py-1 text-center backdrop-blur-sm ${
-              theme.isDark ? 'bg-black/45 text-white/85' : 'bg-white/60 text-zinc-900/75'
-            }`}
-          >
-            <div
-              className="font-display font-bold uppercase tracking-[0.18em] whitespace-nowrap"
-              style={{ fontSize: `${Math.max(6, Math.round(11 * responsiveFactor))}px` }}
-            >
-              Fixate Preview
-            </div>
-          </div>
-        </div>
+      {/* Subtle architectural cutting-mat ruled border frame on grid themes */}
+      {theme.isGrid && (
+        <div
+          className="pointer-events-none absolute inset-[3.2%] z-0 rounded-[2px]"
+          style={{
+            border: `1.5px solid ${theme.frameAccent}`,
+          }}
+        />
       )}
+
+      {/* Subtle overhead ambient depth */}
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.12),transparent_62%),radial-gradient(ellipse_at_center,transparent_52%,rgba(0,0,0,0.18)_100%)]" />
 
       {/* iPhone Lock Screen chrome */}
       {previewMode === 'lock' && !isLaptop && (
@@ -269,9 +261,28 @@ export function BoardCanvas({
         </div>
       )}
 
+      {/* MacBook Pro screen-only top center notch */}
+      {isLaptop && (
+        <div
+          className="pointer-events-none absolute left-1/2 top-0 z-30 flex -translate-x-1/2 items-center justify-center rounded-b-[6px] bg-black shadow-[0_1px_4px_rgba(0,0,0,0.45)]"
+          style={{
+            width: '13.5%',
+            height: `${Math.max(8, Math.round(16 * responsiveFactor))}px`,
+          }}
+        >
+          <span
+            className="rounded-full bg-zinc-800/90 ring-1 ring-zinc-700/70"
+            style={{
+              width: `${Math.max(3, Math.round(5.5 * responsiveFactor))}px`,
+              height: `${Math.max(3, Math.round(5.5 * responsiveFactor))}px`,
+            }}
+          />
+        </div>
+      )}
+
       {/* MacBook Lock Screen chrome */}
       {previewMode === 'lock' && isLaptop && (
-        <div className="pointer-events-none absolute inset-x-0 top-[6%] z-20 text-center">
+        <div className="pointer-events-none absolute inset-x-0 top-[7.5%] z-20 text-center">
           {!isMini && (
             <div
               className={`font-medium tracking-tight opacity-85 whitespace-nowrap ${clockColor}`}
@@ -289,10 +300,9 @@ export function BoardCanvas({
         </div>
       )}
 
-      {/* Board Title directly embedded on the wallpaper */}
       {renderedBoardTitle}
 
-      {/* Home screen preview grid */}
+      {/* Home screen icon grid preview */}
       {previewMode === 'home' && !isLaptop && (
         <div className="pointer-events-none relative z-20 grid grid-cols-4 gap-[10%] px-[10%] pt-[18%] opacity-35">
           {Array.from({ length: 8 }).map((_, i) => (
@@ -302,9 +312,13 @@ export function BoardCanvas({
       )}
 
       {/* Pinned artifacts */}
-      {sortedGoals.map((goal) => {
+      {sortedGoals.map((goal, idx) => {
         const pos = goal[device];
         const isSelected = interactive && selectedGoalId === goal.id;
+        const isHeroDraggedCard =
+          showDemoCursor &&
+          !interactive &&
+          ((isLaptop && idx === 1) || (!isLaptop && idx === 0));
         return (
           <div
             key={goal.id}
@@ -312,14 +326,22 @@ export function BoardCanvas({
             onPointerDown={(e) => handlePointerDown(e, goal.id)}
             style={{
               position: 'absolute',
-              left: `${pos.x}%`,
-              top: `${pos.y}%`,
-              zIndex: isSelected ? 40 : pos.zIndex,
+              left: isHeroDraggedCard ? undefined : `${pos.x}%`,
+              top: isHeroDraggedCard ? undefined : `${pos.y}%`,
+              zIndex: isSelected ? 40 : isHeroDraggedCard ? undefined : pos.zIndex,
               transform: `translate(-50%, -50%) rotate(${pos.rotation}deg) scale(${(
                 pos.scale * responsiveFactor
               ).toFixed(3)})`,
             }}
-            className={interactive ? 'cursor-grab active:cursor-grabbing touch-none' : 'pointer-events-none'}
+            className={`${
+              interactive ? 'cursor-grab active:cursor-grabbing touch-none' : 'pointer-events-none'
+            } ${
+              isHeroDraggedCard
+                ? isLaptop
+                  ? 'hero-drag-card-laptop'
+                  : 'hero-drag-card-phone'
+                : ''
+            }`}
           >
             <GoalCard goal={goal} isSelected={isSelected} compact={isLaptop} />
           </div>
@@ -370,27 +392,63 @@ export function BoardCanvas({
           )}
         </div>
       )}
+      {/* Live animated drag-and-drop cursor demonstration inside hero screens */}
+      {showDemoCursor && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute z-30 ${
+            isLaptop ? 'cursor-drag-laptop' : 'cursor-drag-phone'
+          }`}
+        >
+          <span
+            className={`absolute left-0 top-0 rounded-full border border-zinc-950/70 bg-white/35 ${
+              isLaptop ? 'cursor-ripple-laptop' : 'cursor-ripple-phone'
+            }`}
+            style={{
+              width: `${Math.max(16, Math.round(32 * responsiveFactor))}px`,
+              height: `${Math.max(16, Math.round(32 * responsiveFactor))}px`,
+            }}
+          />
+          <svg
+            viewBox="0 0 24 24"
+            className="relative -ml-1 -mt-1 drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)]"
+            style={{
+              width: `${Math.max(12, Math.round((isLaptop ? 23 : 19) * responsiveFactor))}px`,
+              height: `${Math.max(12, Math.round((isLaptop ? 23 : 19) * responsiveFactor))}px`,
+            }}
+          >
+            <path
+              d="M4.5 3.5L20 11.2L12.6 13.4L10.2 20.5L4.5 3.5Z"
+              fill="#0a0a0b"
+              stroke="#ffffff"
+              strokeWidth="1.9"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
+      )}
     </div>
   );
 
   return (
     <div className={`relative w-full min-w-0 ${className}`}>
       {isLaptop ? (
-        <div className="w-full px-[2.5%]">
-          <div
-            className="relative bg-gradient-to-b from-zinc-800 via-zinc-900 to-black p-[2%] shadow-[0_24px_50px_-22px_rgba(0,0,0,0.5)] ring-1 ring-white/20"
-            style={{ borderRadius: `${Math.max(7, Math.round(16 * responsiveFactor))}px` }}
-          >
-            <div className="mx-auto mb-[1.2%] h-[2px] w-[10%] rounded-full bg-zinc-700/80" />
-            {wallpaperSurface}
-          </div>
-          <div className="mx-auto -mt-[1px] h-[5px] w-[105%] -ml-[2.5%] rounded-b-[10px] bg-gradient-to-b from-zinc-200 via-zinc-300 to-zinc-400 shadow-[0_10px_20px_-10px_rgba(0,0,0,0.35)] sm:h-[7px]">
-            <div className="mx-auto h-[2px] w-[14%] rounded-b-md bg-zinc-400/90" />
-          </div>
+        /* Apple MacBook Pro 16" Display Only (no laptop base) with ultra-thin black bezel & metallic rim */
+        <div
+          className="relative w-full bg-[#09090b] shadow-[0_32px_68px_-22px_rgba(0,0,0,0.52)] ring-[1.5px] ring-zinc-400/55"
+          style={{
+            borderRadius: `${Math.max(10, Math.round(20 * responsiveFactor))}px`,
+            paddingTop: `${Math.max(3, Math.round(7 * responsiveFactor))}px`,
+            paddingLeft: `${Math.max(3, Math.round(7 * responsiveFactor))}px`,
+            paddingRight: `${Math.max(3, Math.round(7 * responsiveFactor))}px`,
+            paddingBottom: `${Math.max(6, Math.round(13 * responsiveFactor))}px`,
+          }}
+        >
+          {wallpaperSurface}
         </div>
       ) : (
         <div
-          className="relative w-full bg-gradient-to-b from-zinc-800 via-zinc-900 to-black shadow-[0_26px_55px_-20px_rgba(0,0,0,0.5)] ring-1 ring-white/25"
+          className="relative w-full bg-gradient-to-b from-zinc-800 via-zinc-900 to-black shadow-[0_30px_64px_-20px_rgba(0,0,0,0.58)] ring-1 ring-white/25"
           style={{
             borderRadius: `${phoneOuterRadius}px`,
             padding: `${phoneBezelPad}px`,

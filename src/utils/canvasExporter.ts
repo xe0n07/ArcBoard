@@ -59,6 +59,75 @@ function drawImageCover(
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
+function drawDraftingGrid(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  minorColor: string,
+  majorColor: string,
+  borderColor: string
+) {
+  const minor = Math.max(24, Math.round(Math.min(width, height) / 36));
+  const major = minor * 5;
+
+  ctx.save();
+  ctx.strokeStyle = minorColor;
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= width; x += minor) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= height; y += minor) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = majorColor;
+  ctx.lineWidth = Math.max(1.5, Math.min(width, height) * 0.0012);
+  for (let x = 0; x <= width; x += major) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= height; y += major) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+
+  // Architectural cutting-mat inner border with ruler tick marks
+  const inset = Math.round(Math.min(width, height) * 0.032);
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = Math.max(2, Math.min(width, height) * 0.002);
+  ctx.strokeRect(inset, inset, width - inset * 2, height - inset * 2);
+
+  const tick = Math.round(Math.min(width, height) * 0.008);
+  ctx.lineWidth = Math.max(1, Math.min(width, height) * 0.001);
+  for (let x = inset; x <= width - inset; x += minor) {
+    ctx.beginPath();
+    ctx.moveTo(x, inset);
+    ctx.lineTo(x, inset + tick);
+    ctx.moveTo(x, height - inset);
+    ctx.lineTo(x, height - inset - tick);
+    ctx.stroke();
+  }
+  for (let y = inset; y <= height - inset; y += minor) {
+    ctx.beginPath();
+    ctx.moveTo(inset, y);
+    ctx.lineTo(inset + tick, y);
+    ctx.moveTo(width - inset, y);
+    ctx.lineTo(width - inset - tick, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawThemeSurface(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -66,7 +135,82 @@ function drawThemeSurface(
   themeId: BoardThemeId
 ) {
   ctx.save();
-  if (themeId === 'walnut') {
+  if (themeId === 'mat_green') {
+    const grad = ctx.createLinearGradient(0, 0, width * 0.8, height);
+    grad.addColorStop(0, '#3b8a63');
+    grad.addColorStop(0.55, '#2d7351');
+    grad.addColorStop(1, '#235d41');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    drawDraftingGrid(
+      ctx,
+      width,
+      height,
+      'rgba(255,255,255,0.09)',
+      'rgba(255,255,255,0.22)',
+      'rgba(255,255,255,0.42)'
+    );
+  } else if (themeId === 'blueprint_blue') {
+    const grad = ctx.createLinearGradient(0, 0, width * 0.8, height);
+    grad.addColorStop(0, '#2a2a2e');
+    grad.addColorStop(0.55, '#1d1d20');
+    grad.addColorStop(1, '#131315');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    drawDraftingGrid(
+      ctx,
+      width,
+      height,
+      'rgba(255,255,255,0.07)',
+      'rgba(255,255,255,0.2)',
+      'rgba(255,255,255,0.42)'
+    );
+  } else if (themeId === 'drafting_white') {
+    ctx.fillStyle = '#fafaf8';
+    ctx.fillRect(0, 0, width, height);
+
+    drawDraftingGrid(
+      ctx,
+      width,
+      height,
+      'rgba(10,10,11,0.055)',
+      'rgba(10,10,11,0.13)',
+      'rgba(10,10,11,0.26)'
+    );
+  } else if (themeId === 'terracotta') {
+    const grad = ctx.createLinearGradient(0, 0, width * 0.75, height);
+    grad.addColorStop(0, '#b35f4a');
+    grad.addColorStop(0.55, '#964c3a');
+    grad.addColorStop(1, '#73372a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    drawDraftingGrid(
+      ctx,
+      width,
+      height,
+      'rgba(255,248,242,0.08)',
+      'rgba(255,248,242,0.2)',
+      'rgba(255,248,242,0.4)'
+    );
+  } else if (themeId === 'midnight_grid') {
+    const grad = ctx.createLinearGradient(0, 0, width * 0.7, height);
+    grad.addColorStop(0, '#161618');
+    grad.addColorStop(1, '#09090b');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    drawDraftingGrid(
+      ctx,
+      width,
+      height,
+      'rgba(255,255,255,0.05)',
+      'rgba(255,255,255,0.13)',
+      'rgba(255,255,255,0.3)'
+    );
+  } else if (themeId === 'walnut') {
     const grad = ctx.createLinearGradient(0, 0, width * 0.7, height);
     grad.addColorStop(0, '#986d46');
     grad.addColorStop(0.5, '#7d5837');
@@ -87,22 +231,6 @@ function drawThemeSurface(
         }
       }
     }
-  } else if (themeId === 'obsidian') {
-    const grad = ctx.createLinearGradient(0, 0, width * 0.6, height);
-    grad.addColorStop(0, '#1e2026');
-    grad.addColorStop(1, '#0d0e11');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, width, height);
-
-    const gap = Math.max(18, Math.round(Math.min(width, height) / 36));
-    ctx.fillStyle = 'rgba(255,255,255,0.07)';
-    for (let y = gap / 2; y < height; y += gap) {
-      for (let x = gap / 2; x < width; x += gap) {
-        ctx.beginPath();
-        ctx.arc(x, y, Math.max(1.2, gap * 0.045), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
   } else if (themeId === 'linen') {
     const grad = ctx.createLinearGradient(0, 0, width * 0.7, height);
     grad.addColorStop(0, '#eae2d5');
@@ -115,49 +243,6 @@ function drawThemeSurface(
     ctx.fillStyle = 'rgba(84, 68, 48, 0.05)';
     for (let y = 0; y < height; y += gap) ctx.fillRect(0, y, width, 1);
     for (let x = 0; x < width; x += gap) ctx.fillRect(x, 0, 1, height);
-  } else if (themeId === 'drafting') {
-    ctx.fillStyle = '#f4f3ee';
-    ctx.fillRect(0, 0, width, height);
-
-    const minor = Math.max(16, Math.round(Math.min(width, height) / 48));
-    ctx.strokeStyle = 'rgba(24, 24, 27, 0.06)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x < width; x += minor) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-      ctx.stroke();
-    }
-    for (let y = 0; y < height; y += minor) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-      ctx.stroke();
-    }
-    const major = minor * 5;
-    ctx.strokeStyle = 'rgba(24, 24, 27, 0.12)';
-    for (let x = 0; x < width; x += major) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-      ctx.stroke();
-    }
-    for (let y = 0; y < height; y += major) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-      ctx.stroke();
-    }
-  } else if (themeId === 'titanium') {
-    const grad = ctx.createLinearGradient(0, 0, width * 0.7, height);
-    grad.addColorStop(0, '#444953');
-    grad.addColorStop(0.55, '#2a2e35');
-    grad.addColorStop(1, '#1d2026');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, width, height);
-
-    ctx.fillStyle = 'rgba(255,255,255,0.03)';
-    for (let x = 0; x < width; x += 4) ctx.fillRect(x, 0, 1, height);
   } else {
     const grad = ctx.createLinearGradient(0, 0, width * 0.7, height);
     grad.addColorStop(0, '#5e2b30');
@@ -167,17 +252,17 @@ function drawThemeSurface(
     ctx.fillRect(0, 0, width, height);
   }
 
-  // Gentle vignette for editorial depth
+  // Gentle depth vignette
   const vig = ctx.createRadialGradient(
     width / 2,
     height * 0.45,
-    Math.min(width, height) * 0.25,
+    Math.min(width, height) * 0.28,
     width / 2,
     height * 0.5,
-    Math.max(width, height) * 0.78
+    Math.max(width, height) * 0.8
   );
   vig.addColorStop(0, 'rgba(0,0,0,0)');
-  vig.addColorStop(1, 'rgba(0,0,0,0.22)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.18)');
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, width, height);
   ctx.restore();
@@ -186,7 +271,6 @@ function drawThemeSurface(
 function drawPushpin(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, pinColor: PinColor) {
   const baseHex = PIN_COLORS[pinColor]?.css || '#c89b3c';
   ctx.save();
-  // Cast pin shadow onto paper
   ctx.fillStyle = 'rgba(0,0,0,0.34)';
   ctx.beginPath();
   ctx.ellipse(x + r * 0.28, y + r * 0.45, r * 0.95, r * 0.72, 0.3, 0, Math.PI * 2);
@@ -240,7 +324,7 @@ function drawBoardTitle(
     ctx.shadowColor = 'transparent';
     ctx.fillStyle = isDarkTheme ? '#141518' : '#f6f3ec';
     ctx.fillText(upper, cx, cy + 1);
-    // Tiny brass rivets on plate edges
+
     ctx.fillStyle = '#c89b3c';
     ctx.beginPath();
     ctx.arc(cx - boxW / 2 + baseSize * 0.36, cy, Math.max(2.5, baseSize * 0.09), 0, Math.PI * 2);
@@ -289,7 +373,6 @@ function drawGoalCard(
     ctx.fill();
     ctx.shadowColor = 'transparent';
 
-    // Top dark band
     drawRoundedRect(ctx, -w / 2, -h / 2, w, unit * 0.135, unit * 0.045);
     ctx.fillStyle = '#18181b';
     ctx.fill();
@@ -441,7 +524,6 @@ function drawGoalCard(
     ctx.font = `600 ${Math.round(unit * 0.05)}px "JetBrains Mono", monospace`;
     ctx.fillText(formatShortMonthYear(goal.date).toUpperCase(), 0, h / 2 - unit * 0.085);
   } else {
-    // Polaroid photo print (default)
     const w = unit * 0.92;
     const h = unit * 1.04;
     pinY = -h / 2 + unit * 0.055;
@@ -473,7 +555,6 @@ function drawGoalCard(
     ctx.fillText(formatShortMonthYear(goal.date).toUpperCase(), 0, h / 2 - unit * 0.068);
   }
 
-  // Realistic 3D pushpin holding every artifact onto the board
   drawPushpin(ctx, 0, pinY, unit * 0.062, goal.pinColor);
 
   if (goal.reached) {
@@ -493,26 +574,13 @@ function drawGoalCard(
   ctx.restore();
 }
 
-function drawWatermark(ctx: CanvasRenderingContext2D, width: number, height: number, isDark: boolean) {
-  ctx.save();
-  ctx.translate(width / 2, height * 0.56);
-  ctx.rotate((-24 * Math.PI) / 180);
-  ctx.font = `700 ${Math.round(Math.min(width, height) * 0.048)}px "Bricolage Grotesque", sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.24)' : 'rgba(17, 17, 19, 0.16)';
-  ctx.fillText('FIXATE PREVIEW', 0, 0);
-  ctx.font = `500 ${Math.round(Math.min(width, height) * 0.022)}px "DM Sans", sans-serif`;
-  ctx.fillText('Unlock Dual HD pack · $1.99', 0, Math.min(width, height) * 0.045);
-  ctx.restore();
-}
-
+// Always full-HD, ZERO watermark
 export async function renderBoardCanvas(
   board: BoardState,
-  device: DeviceTarget,
-  options: { hd: boolean; watermark: boolean }
+  device: DeviceTarget
 ): Promise<HTMLCanvasElement> {
-  const width = device === 'mobile' ? (options.hd ? 1206 : 603) : options.hd ? 2560 : 1280;
-  const height = device === 'mobile' ? (options.hd ? 2622 : 1311) : options.hd ? 1440 : 720;
+  const width = device === 'mobile' ? 1206 : 2560;
+  const height = device === 'mobile' ? 2622 : 1440;
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -548,32 +616,20 @@ export async function renderBoardCanvas(
     );
   }
 
-  if (options.watermark) {
-    drawWatermark(ctx, width, height, theme.isDark);
-  }
-
   return canvas;
 }
 
 export async function downloadWallpaper(
   board: BoardState,
-  device: DeviceTarget,
-  options: { hd: boolean; watermark: boolean }
+  device: DeviceTarget
 ): Promise<string> {
-  const canvas = await renderBoardCanvas(board, device, options);
+  const canvas = await renderBoardCanvas(board, device);
   const slug =
-    (board.title || 'fixate')
+    (board.title || 'arcboard')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'fixate';
-  const suffix =
-    device === 'mobile'
-      ? options.hd
-        ? '1206x2622'
-        : 'preview-phone'
-      : options.hd
-      ? '2560x1440'
-      : 'preview-macbook';
+      .replace(/^-|-$/g, '') || 'arcboard';
+  const suffix = device === 'mobile' ? '1206x2622' : '2560x1440';
   const link = document.createElement('a');
   link.href = canvas.toDataURL('image/png');
   link.download = `${slug}-${suffix}.png`;
@@ -595,23 +651,23 @@ export async function renderShareGraphic(
 
   const theme = THEME_MAP[board.theme];
   drawThemeSurface(ctx, width, height, board.theme);
-  ctx.fillStyle = theme.isDark ? 'rgba(0,0,0,0.28)' : 'rgba(255,255,255,0.26)';
+  ctx.fillStyle = theme.isDark ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.22)';
   ctx.fillRect(0, 0, width, height);
 
-  const mobileCanvas = await renderBoardCanvas(board, 'mobile', { hd: false, watermark: !board.hdUnlocked });
-  const laptopCanvas = await renderBoardCanvas(board, 'laptop', { hd: false, watermark: !board.hdUnlocked });
+  const mobileCanvas = await renderBoardCanvas(board, 'mobile');
+  const laptopCanvas = await renderBoardCanvas(board, 'laptop');
 
   const textPrimary = theme.isDark ? '#fafafa' : '#111113';
-  const textMuted = theme.isDark ? 'rgba(244,244,245,0.75)' : '#52525b';
+  const textMuted = theme.isDark ? 'rgba(244,244,245,0.78)' : '#52525b';
 
   if (format === 'ig_story') {
     ctx.textAlign = 'center';
     ctx.fillStyle = textPrimary;
     ctx.font = '800 64px "Bricolage Grotesque", sans-serif';
-    ctx.fillText(board.title || 'FIXATE', width / 2, 165);
+    ctx.fillText(board.title || 'ArcBoard', width / 2, 165);
     ctx.fillStyle = textMuted;
     ctx.font = '500 26px "DM Sans", sans-serif';
-    ctx.fillText('Phone + MacBook · Fixate', width / 2, 222);
+    ctx.fillText('Phone + MacBook · ArcBoard', width / 2, 222);
 
     const lw = 860;
     const lh = Math.round(lw * (9 / 16));
@@ -632,10 +688,10 @@ export async function renderShareGraphic(
     ctx.textAlign = 'left';
     ctx.fillStyle = textPrimary;
     ctx.font = '800 44px "Bricolage Grotesque", sans-serif';
-    ctx.fillText(board.title || 'FIXATE', 58, 92);
+    ctx.fillText(board.title || 'ArcBoard', 58, 92);
     ctx.fillStyle = textMuted;
     ctx.font = '500 20px "DM Sans", sans-serif';
-    ctx.fillText('Phone + MacBook pinboard · Fixate', 58, 128);
+    ctx.fillText('Phone + MacBook · ArcBoard', 58, 128);
 
     const lw = 700;
     const lh = Math.round(lw * (9 / 16));
@@ -664,7 +720,7 @@ export async function downloadShareGraphic(
   const canvas = await renderShareGraphic(board, format);
   const link = document.createElement('a');
   link.href = canvas.toDataURL('image/png');
-  link.download = `fixate-${format}.png`;
+  link.download = `arcboard-${format}.png`;
   link.click();
   return link.download;
 }

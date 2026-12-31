@@ -16,7 +16,7 @@ export function ShareModal({ isOpen, board, onClose }: ShareModalProps) {
 
   if (!isOpen) return null;
 
-  const caption = `Locked in my targets on Fixate — paired pinboard wallpapers for my phone and MacBook.`.trim();
+  const caption = `Mapped out the year I'm building on ArcBoard — free wallpapers for my phone and MacBook.`;
 
   const handleDownload = async () => {
     setDownloading(true);
@@ -60,7 +60,7 @@ export function ShareModal({ isOpen, board, onClose }: ShareModalProps) {
           Post your board
         </h3>
         <p className="mt-1 text-sm text-zinc-600">
-          Export a clean graphic showcasing both your MacBook and phone pinboards.
+          Export a clean, watermark-free graphic showcasing both your MacBook and phone.
         </p>
 
         <div className="mt-5 grid grid-cols-2 gap-2.5">
@@ -111,7 +111,7 @@ export function ShareModal({ isOpen, board, onClose }: ShareModalProps) {
           className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60"
         >
           <Download className="h-4 w-4" />
-          <span>{downloading ? 'Rendering graphic...' : 'Download social graphic'}</span>
+          <span>{downloading ? 'Rendering graphic...' : 'Download free PNG'}</span>
         </button>
       </div>
     </div>

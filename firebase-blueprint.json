@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Private user account profile for Meridian cloud sync and wallpaper entitlement status.",
+      "description": "Private user account profile for cloud sync and wallpaper entitlement status.",
       "type": "object",
       "properties": {
         "uid": {
@@ -41,7 +41,7 @@
     },
     "VisionBoard": {
       "title": "VisionBoard",
-      "description": "User-saved Meridian vision roadmap synced across phone and MacBook devices.",
+      "description": "User-saved vision roadmap synced across phone and MacBook devices.",
       "type": "object",
       "properties": {
         "id": {
@@ -64,7 +64,7 @@
         },
         "theme": {
           "type": "string",
-          "description": "Active Meridian visual theme identifier.",
+          "description": "Active visual theme identifier.",
           "enum": ["frost", "graphite", "alabaster", "dusk", "eucalyptus", "linen"]
         },
         "handle": {
@@ -88,6 +88,64 @@
         }
       },
       "required": ["id", "ownerId", "name", "theme", "handle", "goals", "createdAt", "updatedAt"]
+    },
+    "SiteEvent": {
+      "title": "SiteEvent",
+      "description": "Append-only anonymous visitor and wallpaper download analytics event.",
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "page_view",
+            "theme_change",
+            "wizard_generate",
+            "template_load",
+            "download_phone",
+            "download_laptop",
+            "download_ig_story",
+            "download_x_post",
+            "share_open"
+          ]
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "theme": {
+          "type": "string",
+          "enum": [
+            "mat_green",
+            "blueprint_blue",
+            "drafting_white",
+            "terracotta",
+            "midnight_grid",
+            "walnut",
+            "linen",
+            "oxblood"
+          ]
+        },
+        "device": {
+          "type": "string",
+          "enum": ["desktop", "mobile", "tablet"]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["eventType", "sessionId", "theme", "device", "path", "detail", "createdAt"]
     }
   },
   "firestore": {
@@ -97,7 +155,11 @@
     },
     "/users/{userId}/visions/{visionId}": {
       "schema": { "$ref": "VisionBoard" },
-      "description": "Owner-private saved Meridian vision roadmaps synced across sessions."
+      "description": "Owner-private saved vision roadmaps synced across sessions."
+    },
+    "/site_events/{eventId}": {
+      "schema": { "$ref": "SiteEvent" },
+      "description": "Write-only anonymous visitor analytics events viewable strictly by project owners in Firebase Console."
     }
   }
 }

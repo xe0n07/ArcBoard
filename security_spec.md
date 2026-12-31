@@ -1,24 +1,21 @@
-# Meridian Firestore Security Specification
+# ArcBoard Firestore Security Specification
 
 ## 1. Data Invariants
-1. Every document under `/users/{userId}` is strictly private to the authenticated owner whose `request.auth.uid == userId` and `request.auth.token.email_verified == true`.
-2. Every vision roadmap under `/users/{userId}/visions/{visionId}` requires an existing parent `/users/{userId}` document (Master Gate via `exists()`), and `ownerId` must match both `userId` and `request.auth.uid`.
-3. `createdAt` and `ownerId` / `uid` / `id` are immutable after creation; `createdAt` on create and `updatedAt` on create/update must equal `request.time`.
-4. `goals` arrays are strictly bounded (`goals.size() <= 16`) and must contain map entries when non-empty. No binary/base64 image blobs are stored in Firestore.
-5. Theme identifiers must belong to the fixed allowlist: `['frost', 'graphite', 'alabaster', 'dusk', 'eucalyptus', 'linen']`.
+1. Anonymous visitor analytics under `/site_events/{eventId}` are strictly **append-only / write-only** (`allow get, list, update, delete: if false`). Visitors can never read, enumerate, alter, or remove analytics events; only the project owner inspects them inside the Firebase Console.
+2. Every `/site_events/{eventId}` write requires an exact allowlist of fields (`eventType`, `sessionId`, `theme`, `device`, `path`, `detail`, `createdAt`), strict enum checks for `eventType`, `theme`, and `device`, regex-bounded `sessionId` (`8..64`), bounded strings (`path <= 64`, `detail <= 64`), and server-enforced timestamp (`createdAt == request.time`).
+3. Every document under `/users/{userId}` remains strictly private to the authenticated owner whose `request.auth.uid == userId` and `request.auth.token.email_verified == true`.
+4. Every vision roadmap under `/users/{userId}/visions/{visionId}` requires an existing parent `/users/{userId}` document (Master Gate via `exists()`), and `ownerId` must match both `userId` and `request.auth.uid`.
+5. `createdAt` and `ownerId` / `uid` / `id` are immutable after creation; `createdAt` on create and `updatedAt` on create/update must equal `request.time`.
 6. Client users cannot forge shadow fields on either `create` (`hasAll` + `hasOnly`) or `update` (`affectedKeys().hasOnly(...)`).
-7. Entitlement flag `hdUnlocked` cannot be escalated directly by client profile `update` (only mutable through verified server flow or owner account creation initialized to `false`).
 
-## 2. The "Dirty Dozen" Adversarial Payloads
-1. Unauthenticated read of `/users/alice` -> **DENY**
-2. Unauthenticated write to `/users/alice/visions/primary` -> **DENY**
-3. Cross-user read: Bob reads `/users/alice` (PII email exposure) -> **DENY**
-4. Cross-user list: Bob lists `/users/alice/visions` -> **DENY**
-5. Identity spoofing: Bob creates `/users/alice/visions/primary` with `ownerId: "bob"` -> **DENY**
-6. Unverified email: Alice with `email_verified: false` writes `/users/alice` -> **DENY**
-7. Shadow field on create: Alice creates `/users/alice` with extra `{ isAdmin: true }` -> **DENY**
-8. Privilege escalation on update: Alice updates `/users/alice` setting `{ hdUnlocked: true }` -> **DENY**
-9. ID poisoning: Alice creates `/users/alice/visions/invalid$id!with*junk` -> **DENY**
-10. Timestamp spoofing: Alice creates `/users/alice/visions/primary` with backdated `createdAt` -> **DENY**
-11. Unbounded array DoS: Alice saves 25 goals inside `goals` -> **DENY**
-12. Invalid theme enum: Alice updates `theme` to `"neon-hack"` -> **DENY**
+## 2. Adversarial Payloads Covered
+1. Anonymous read or list of `/site_events` -> **DENY**
+2. Anonymous update or delete of `/site_events/{eventId}` -> **DENY**
+3. Shadow field injected into `/site_events/{eventId}` -> **DENY**
+4. Forged/invalid `eventType`, `theme`, or `device` enum -> **DENY**
+5. Backdated or client-spoofed `createdAt` on `/site_events/{eventId}` -> **DENY**
+6. Malformed or oversized `sessionId` / `detail` / `path` -> **DENY**
+7. Unauthenticated read/write of `/users/{userId}` or `/users/{userId}/visions/{visionId}` -> **DENY**
+8. Cross-user access or identity spoofing under `/users/{userId}` -> **DENY**
+9. Privilege escalation of `hdUnlocked` on profile update -> **DENY**
+10. Unbounded `goals` array (>16 items) on vision boards -> **DENY**

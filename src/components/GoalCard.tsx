@@ -1,4 +1,3 @@
-import { CheckCircle2 } from 'lucide-react';
 import { NOTE_TINTS, PIN_COLORS } from '../data/presets';
 import type { GoalItem } from '../types';
 import {
@@ -29,14 +28,7 @@ export function GoalCard({ goal, isSelected = false, compact = false }: GoalCard
     />
   );
 
-  const reachedBadge = goal.reached ? (
-    <span
-      className="pointer-events-none absolute -right-1.5 -top-1.5 z-30 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-700 text-white shadow-md"
-      aria-label="Achieved"
-    >
-      <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.5} />
-    </span>
-  ) : null;
+  const reachedBadge = null;
 
   if (goal.style === 'boarding') {
     const code = generateAirportCode(goal.title);

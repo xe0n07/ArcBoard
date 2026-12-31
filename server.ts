@@ -57,8 +57,8 @@ app.get('/api/checkout/config', (_req: Request, res: Response) => {
 app.post('/api/checkout/dodo', async (req: Request, res: Response) => {
   try {
     const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
-    const rawName = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : 'Fixate Creator';
-    const boardTheme = typeof req.body?.theme === 'string' ? req.body.theme.trim().slice(0, 32) : 'walnut';
+    const rawName = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : 'ArcBoard Creator';
+    const boardTheme = typeof req.body?.theme === 'string' ? req.body.theme.trim().slice(0, 32) : 'mat_green';
 
     if (!rawEmail || !isValidEmail(rawEmail)) {
       res.status(400).json({ error: 'Please enter a valid email address for your receipt.' });
@@ -93,7 +93,7 @@ app.post('/api/checkout/dodo', async (req: Request, res: Response) => {
         product_cart: [{ product_id: productId, quantity: 1 }],
         customer: {
           email: rawEmail,
-          name: rawName || 'Fixate Creator',
+          name: rawName || 'ArcBoard Creator',
         },
         metadata: {
           bundle: 'dual_hd_mobile_laptop',
@@ -182,7 +182,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Fixate server listening on http://localhost:${PORT}`);
+    console.log(`ArcBoard server listening on http://localhost:${PORT}`);
   });
 }
 

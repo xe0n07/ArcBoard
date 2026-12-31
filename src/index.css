@@ -5,7 +5,7 @@
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --font-hand: "Caveat", cursive;
-  --color-ink: #111113;
+  --color-ink: #0a0a0b;
   --color-ink-muted: #52525b;
 }
 
@@ -14,7 +14,7 @@
     scroll-behavior: smooth;
     font-family: var(--font-sans);
     color: var(--color-ink);
-    background-color: #f4f3ef;
+    background-color: #f5f5f3;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -22,38 +22,68 @@
   }
 }
 
-/* Subtle serene atmospheric backdrop behind frosted glass chrome */
-.fixate-atmosphere {
-  background-color: #f2f1ed;
-  background-image:
-    radial-gradient(60% 50% at 15% 6%, rgba(226, 219, 207, 0.72) 0%, transparent 65%),
-    radial-gradient(50% 45% at 88% 12%, rgba(210, 218, 228, 0.65) 0%, transparent 62%),
-    radial-gradient(55% 45% at 50% 60%, rgba(235, 233, 228, 0.6) 0%, transparent 72%);
+@media (pointer: fine) {
+  .custom-cursor-active,
+  .custom-cursor-active * {
+    cursor: none !important;
+  }
 }
 
-/* Clean frosted glass UI chrome (outer app shell only) */
+/* Bold, minimal, artistic monochrome wordmark */
+.brand-wordmark {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  color: #0a0a0b;
+}
+
+.brand-wordmark-accent {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  color: #71717a;
+}
+
+/* Pure gallery monochrome atmosphere (zero blue) */
+.arcboard-atmosphere {
+  background-color: #f5f5f3;
+  background-image:
+    radial-gradient(55% 44% at 10% 2%, rgba(0, 0, 0, 0.035) 0%, transparent 62%),
+    radial-gradient(48% 42% at 92% 8%, rgba(0, 0, 0, 0.04) 0%, transparent 60%),
+    radial-gradient(58% 48% at 50% 54%, rgba(255, 255, 255, 0.85) 0%, transparent 72%);
+}
+
+/* Crisp architectural hairline grid backdrop */
+.yc-grid-backdrop {
+  background-image:
+    linear-gradient(to right, rgba(10, 10, 11, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 10, 11, 0.04) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* Clean monochrome frosted glass panels */
 .glass-panel {
-  background: rgba(255, 255, 255, 0.74);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  border: 1px solid rgba(17, 17, 19, 0.08);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(22px) saturate(110%);
+  -webkit-backdrop-filter: blur(22px) saturate(110%);
+  border: 1px solid rgba(10, 10, 11, 0.09);
   box-shadow:
-    0 18px 40px -24px rgba(17, 17, 19, 0.16),
-    0 1px 0 0 rgba(255, 255, 255, 0.9) inset;
+    0 20px 48px -30px rgba(10, 10, 11, 0.14),
+    0 1px 0 0 rgba(255, 255, 255, 0.96) inset;
 }
 
 .glass-panel-subtle {
-  background: rgba(255, 255, 255, 0.56);
-  backdrop-filter: blur(14px) saturate(130%);
-  -webkit-backdrop-filter: blur(14px) saturate(130%);
-  border: 1px solid rgba(17, 17, 19, 0.08);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(14px) saturate(105%);
+  -webkit-backdrop-filter: blur(14px) saturate(105%);
+  border: 1px solid rgba(10, 10, 11, 0.1);
 }
 
 .glass-nav {
-  background: rgba(242, 241, 237, 0.8);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  border-bottom: 1px solid rgba(17, 17, 19, 0.07);
+  background: rgba(245, 245, 243, 0.88);
+  backdrop-filter: blur(20px) saturate(110%);
+  -webkit-backdrop-filter: blur(20px) saturate(110%);
+  border-bottom: 1px solid rgba(10, 10, 11, 0.08);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -64,7 +94,69 @@
   scrollbar-width: none;
 }
 
-/* Six tactile physical pinboard surfaces */
+/* === ARCHITECTURAL CUTTING-MAT & GRAPH GRID SURFACES (ZERO BLUE) === */
+
+.pinboard-mat_green {
+  background-color: #2f6b4f;
+  background-image:
+    radial-gradient(45% 42% at 18% 22%, rgba(16, 42, 30, 0.24) 0%, transparent 65%),
+    radial-gradient(38% 36% at 84% 72%, rgba(12, 34, 24, 0.28) 0%, transparent 64%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.09) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 255, 255, 0.2) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.2) 1px, transparent 1px),
+    linear-gradient(145deg, #3a7d5e 0%, #2c664b 55%, #204d38 100%);
+  background-size: 100% 100%, 100% 100%, 12px 12px, 12px 12px, 60px 60px, 60px 60px, 100% 100%;
+}
+
+/* Repurposed from cobalt blueprint to architectural Charcoal Grid */
+.pinboard-blueprint_blue {
+  background-color: #1f1f22;
+  background-image:
+    radial-gradient(50% 45% at 24% 16%, rgba(255, 255, 255, 0.09) 0%, transparent 62%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 255, 255, 0.19) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.19) 1px, transparent 1px),
+    linear-gradient(155deg, #2a2a2e 0%, #1d1d20 58%, #131315 100%);
+  background-size: 100% 100%, 12px 12px, 12px 12px, 60px 60px, 60px 60px, 100% 100%;
+}
+
+.pinboard-drafting_white {
+  background-color: #fafaf8;
+  background-image:
+    linear-gradient(to right, rgba(10, 10, 11, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 10, 11, 0.055) 1px, transparent 1px),
+    linear-gradient(to right, rgba(10, 10, 11, 0.13) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 10, 11, 0.13) 1px, transparent 1px);
+  background-size: 12px 12px, 12px 12px, 60px 60px, 60px 60px;
+}
+
+.pinboard-terracotta {
+  background-color: #9e523f;
+  background-image:
+    radial-gradient(50% 45% at 75% 15%, rgba(242, 185, 160, 0.2) 0%, transparent 62%),
+    linear-gradient(to right, rgba(255, 248, 242, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 248, 242, 0.08) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 248, 242, 0.2) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 248, 242, 0.2) 1px, transparent 1px),
+    linear-gradient(155deg, #b35f4a 0%, #964c3a 58%, #73372a 100%);
+  background-size: 100% 100%, 12px 12px, 12px 12px, 60px 60px, 60px 60px, 100% 100%;
+}
+
+/* Pure Obsidian OLED Grid (zero blue) */
+.pinboard-midnight_grid {
+  background-color: #0e0e10;
+  background-image:
+    radial-gradient(55% 50% at 25% 15%, rgba(255, 255, 255, 0.06) 0%, transparent 62%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 255, 255, 0.13) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.13) 1px, transparent 1px),
+    linear-gradient(160deg, #161618 0%, #09090b 100%);
+  background-size: 100% 100%, 12px 12px, 12px 12px, 60px 60px, 60px 60px, 100% 100%;
+}
+
 .pinboard-walnut {
   background-color: #7c5838;
   background-image:
@@ -76,39 +168,12 @@
   background-position: 0 0, 7px 9px, 13px 4px, 0 0;
 }
 
-.pinboard-obsidian {
-  background-color: #141518;
-  background-image:
-    radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
-    radial-gradient(75% 60% at 22% 14%, rgba(63, 68, 78, 0.42) 0%, transparent 62%),
-    linear-gradient(160deg, #1c1e23 0%, #0e0f12 100%);
-  background-size: 18px 18px, 100% 100%, 100% 100%;
-}
-
 .pinboard-linen {
   background-color: #dfd6c7;
   background-image:
     repeating-linear-gradient(0deg, rgba(84, 68, 48, 0.05) 0px, rgba(84, 68, 48, 0.05) 1px, transparent 1px, transparent 4px),
     repeating-linear-gradient(90deg, rgba(84, 68, 48, 0.045) 0px, rgba(84, 68, 48, 0.045) 1px, transparent 1px, transparent 4px),
     linear-gradient(155deg, #eae2d5 0%, #d8cdbb 58%, #c9bba5 100%);
-}
-
-.pinboard-drafting {
-  background-color: #f4f3ee;
-  background-image:
-    linear-gradient(to right, rgba(24, 24, 27, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(24, 24, 27, 0.06) 1px, transparent 1px),
-    linear-gradient(to right, rgba(24, 24, 27, 0.11) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(24, 24, 27, 0.11) 1px, transparent 1px);
-  background-size: 16px 16px, 16px 16px, 80px 80px, 80px 80px;
-}
-
-.pinboard-titanium {
-  background-color: #2f333a;
-  background-image:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 1px, transparent 1px, transparent 3px),
-    radial-gradient(70% 55% at 24% 12%, rgba(161, 170, 184, 0.25) 0%, transparent 62%),
-    linear-gradient(155deg, #434852 0%, #2a2e35 55%, #1d2026 100%);
 }
 
 .pinboard-oxblood {
@@ -129,27 +194,298 @@
     inset 0 2px 3px rgba(255, 255, 255, 0.55);
 }
 
-/* Crisp subtle preview watermark lines */
-.preview-watermark-grid {
-  background-image: repeating-linear-gradient(
-    -30deg,
-    transparent,
-    transparent 64px,
-    rgba(255, 255, 255, 0.14) 64px,
-    rgba(255, 255, 255, 0.14) 65px
-  );
-}
-
 /* Realistic paper print shadow */
 .pinned-shadow {
   box-shadow:
-    0 10px 20px -6px rgba(0, 0, 0, 0.32),
-    0 2px 5px rgba(0, 0, 0, 0.2);
+    0 12px 24px -8px rgba(0, 0, 0, 0.28),
+    0 2px 6px rgba(0, 0, 0, 0.16);
+}
+
+/* === FLUID HERO FLOAT & REAL SYNCED DRAG-AND-DROP ANIMATIONS === */
+
+@keyframes heroFloatPhone {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.hero-float-phone {
+  animation: heroFloatPhone 6.5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+@keyframes heroFloatLaptop {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.hero-float-laptop {
+  animation: heroFloatLaptop 8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+/* MacBook Hero Drag-and-Drop Sequence (8s loop, cursor & card[index=1] move in exact lockstep)
+   Card 1 starts at left: 50%, top: 48%.
+   0%-14%: cursor glides onto card 1
+   14%-20%: cursor grabs card 1 (lifts slightly)
+   20%-42%: cursor drags card 1 right (+11%) and down (+4%) -> 61%, 52%
+   42%-54%: drop & rest
+   54%-60%: cursor grabs card 1 again
+   60%-82%: cursor drags card 1 back to 50%, 48%
+   82%-100%: release & drift gently toward 46%, 62% then back
+*/
+@keyframes heroDragCursorLaptop {
+  0%   { left: 32%; top: 58%; transform: scale(1); }
+  14%  { left: 50%; top: 48%; transform: scale(1); }
+  19%  { left: 50%; top: 48%; transform: scale(0.84); }
+  42%  { left: 61%; top: 52%; transform: scale(0.84); }
+  47%  { left: 61%; top: 52%; transform: scale(1); }
+  55%  { left: 61%; top: 52%; transform: scale(1); }
+  60%  { left: 61%; top: 52%; transform: scale(0.84); }
+  82%  { left: 50%; top: 48%; transform: scale(0.84); }
+  87%  { left: 50%; top: 48%; transform: scale(1); }
+  100% { left: 32%; top: 58%; transform: scale(1); }
+}
+
+.cursor-drag-laptop {
+  animation: heroDragCursorLaptop 8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes heroDragCardLaptop {
+  0%, 14% {
+    left: 50%;
+    top: 48%;
+    z-index: 6;
+  }
+  19% {
+    left: 50%;
+    top: 47.4%;
+    z-index: 28;
+  }
+  42% {
+    left: 61%;
+    top: 52%;
+    z-index: 28;
+  }
+  47%, 55% {
+    left: 61%;
+    top: 52.4%;
+    z-index: 6;
+  }
+  60% {
+    left: 61%;
+    top: 51.8%;
+    z-index: 28;
+  }
+  82% {
+    left: 50%;
+    top: 48%;
+    z-index: 28;
+  }
+  87%, 100% {
+    left: 50%;
+    top: 48%;
+    z-index: 6;
+  }
+}
+
+.hero-drag-card-laptop {
+  animation: heroDragCardLaptop 8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes heroLiftShadowLaptop {
+  0%, 14%, 47%, 55%, 87%, 100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 rgba(0, 0, 0, 0));
+  }
+  19%, 42%, 60%, 82% {
+    transform: scale(1.07);
+    filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.28));
+  }
+}
+
+.hero-drag-card-laptop > div {
+  animation: heroLiftShadowLaptop 8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* iPhone Hero Drag-and-Drop Sequence (6.8s loop, cursor & card[index=0] move in lockstep)
+   Card 0 starts at left: 27%, top: 40%.
+   Moves down-right slightly to 38%, 45% and back smoothly!
+*/
+@keyframes heroDragCursorPhone {
+  0%   { left: 60%; top: 54%; transform: scale(1); }
+  15%  { left: 27%; top: 40%; transform: scale(1); }
+  20%  { left: 27%; top: 40%; transform: scale(0.84); }
+  45%  { left: 40%; top: 46%; transform: scale(0.84); }
+  50%  { left: 40%; top: 46%; transform: scale(1); }
+  58%  { left: 40%; top: 46%; transform: scale(1); }
+  63%  { left: 40%; top: 46%; transform: scale(0.84); }
+  85%  { left: 27%; top: 40%; transform: scale(0.84); }
+  90%  { left: 27%; top: 40%; transform: scale(1); }
+  100% { left: 60%; top: 54%; transform: scale(1); }
+}
+
+.cursor-drag-phone {
+  animation: heroDragCursorPhone 6.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes heroDragCardPhone {
+  0%, 15% {
+    left: 27%;
+    top: 40%;
+    z-index: 6;
+  }
+  20% {
+    left: 27%;
+    top: 39.2%;
+    z-index: 28;
+  }
+  45% {
+    left: 40%;
+    top: 46%;
+    z-index: 28;
+  }
+  50%, 58% {
+    left: 40%;
+    top: 46.2%;
+    z-index: 6;
+  }
+  63% {
+    left: 40%;
+    top: 45.4%;
+    z-index: 28;
+  }
+  85% {
+    left: 27%;
+    top: 40%;
+    z-index: 28;
+  }
+  90%, 100% {
+    left: 27%;
+    top: 40%;
+    z-index: 6;
+  }
+}
+
+.hero-drag-card-phone {
+  animation: heroDragCardPhone 6.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes heroLiftShadowPhone {
+  0%, 15%, 50%, 58%, 90%, 100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 rgba(0, 0, 0, 0));
+  }
+  20%, 45%, 63%, 85% {
+    transform: scale(1.08);
+    filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.3));
+  }
+}
+
+.hero-drag-card-phone > div {
+  animation: heroLiftShadowPhone 6.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes rippleGrab {
+  0%, 13%, 47%, 55%, 87%, 100% {
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 0;
+  }
+  18%, 59% {
+    transform: translate(-50%, -50%) scale(0.95);
+    opacity: 0.9;
+  }
+  28%, 69% {
+    transform: translate(-50%, -50%) scale(1.9);
+    opacity: 0;
+  }
+}
+
+.cursor-ripple-laptop {
+  animation: rippleGrab 8s ease-out infinite;
+}
+
+.cursor-ripple-phone {
+  animation: rippleGrab 6.8s ease-out infinite;
+}
+
+/* Attention-grabbing jump/jitter animation for Next: Pick surface CTA */
+@keyframes ctaAttentionHop {
+  0%, 62%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  68% {
+    transform: translateY(-7px) rotate(-1.6deg);
+  }
+  73% {
+    transform: translateY(0) rotate(1.4deg);
+  }
+  78% {
+    transform: translateY(-5px) rotate(-1deg);
+  }
+  83% {
+    transform: translateY(0) rotate(0.6deg);
+  }
+  88% {
+    transform: translateY(-2px) rotate(0deg);
+  }
+}
+
+.cta-attention-hop {
+  animation: ctaAttentionHop 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.cta-attention-hop:hover {
+  animation-play-state: paused;
+}
+
+@keyframes enterRise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.enter-rise {
+  animation: enterRise 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.enter-rise-delay-1 {
+  animation: enterRise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+}
+
+.enter-rise-delay-2 {
+  animation: enterRise 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .hero-float-phone,
+  .hero-float-laptop,
+  .cursor-drag-laptop,
+  .cursor-drag-phone,
+  .hero-drag-card-laptop,
+  .hero-drag-card-laptop > div,
+  .hero-drag-card-phone,
+  .hero-drag-card-phone > div,
+  .cursor-ripple-laptop,
+  .cursor-ripple-phone,
+  .cta-attention-hop,
+  .enter-rise,
+  .enter-rise-delay-1,
+  .enter-rise-delay-2 {
+    animation: none !important;
   }
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
