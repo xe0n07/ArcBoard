@@ -7,8 +7,10 @@ import {
   createGoalItem,
   formatDaysLeftLabel,
   generateAirportCode,
+  generateAutoLayout,
   isValidEmail,
   sanitizeBoardTitle,
+  stripEphemeralImages,
   validateGoalInput,
 } from './boardLogic';
 
@@ -30,7 +32,7 @@ test('clampPlacement constrains mobile and laptop bounds safely', () => {
     'mobile'
   );
   assert.equal(mobile.x, 18);
-  assert.equal(mobile.y, 88);
+  assert.equal(mobile.y, 86);
   assert.equal(mobile.rotation, 16);
   assert.equal(mobile.scale, 1.5);
   assert.equal(mobile.zIndex, 1);
@@ -40,7 +42,7 @@ test('clampPlacement constrains mobile and laptop bounds safely', () => {
     'laptop'
   );
   assert.equal(laptop.x, 88);
-  assert.equal(laptop.y, 38);
+  assert.equal(laptop.y, 42);
   assert.equal(laptop.rotation, -16);
   assert.equal(laptop.scale, 0.55);
   assert.equal(laptop.zIndex, 4);
@@ -95,4 +97,61 @@ test('applyAutoLayout rearranges both devices without mutating originals', () =>
   assert.notDeepEqual(updated[0].mobile, g1.mobile);
   assert.notDeepEqual(updated[0].laptop, g1.laptop);
   assert.equal(updated.length, 2);
+});
+
+test('8-goal layouts clear the title plaque and distribute into clean 2x4 / 4x2 grids', () => {
+  const mobile8 = generateAutoLayout(8, 'mobile');
+  const laptop8 = generateAutoLayout(8, 'laptop');
+  assert.equal(mobile8.length, 8);
+  assert.equal(laptop8.length, 8);
+  for (const pos of mobile8) {
+    assert.ok(pos.y >= 39, `mobile pin y=${pos.y} should stay below title plaque`);
+    assert.ok(pos.scale <= 0.75, `mobile 8-pin scale=${pos.scale} should stay compact`);
+  }
+  for (const pos of laptop8) {
+    assert.ok(pos.y >= 46, `laptop pin y=${pos.y} should stay below title plaque`);
+    assert.ok(pos.scale <= 0.85, `laptop 8-pin scale=${pos.scale} should stay compact`);
+  }
+});
+
+test('stripEphemeralImages removes browser-fetched blob/http images while keeping local assets and uploads', () => {
+  const local = createGoalItem({
+    title: 'Kyoto',
+    date: '2027-10-05',
+    bucket: 'travel',
+    style: 'polaroid',
+    imageUrl: '/src/assets/images/arc_kyoto_bamboo_1798683264491.jpg',
+    existingCount: 0,
+  });
+  const blobFetched = createGoalItem({
+    title: 'Trip to Mumbai',
+    date: '2027-11-01',
+    bucket: 'travel',
+    style: 'polaroid',
+    imageUrl: 'blob:http://localhost:3000/abc-123',
+    isEphemeralImage: true,
+    existingCount: 1,
+  });
+  const uploaded = createGoalItem({
+    title: 'Custom',
+    date: '2027-08-01',
+    bucket: 'discipline',
+    style: 'polaroid',
+    imageUrl: 'data:image/png;base64,iVBORw0KGgo=',
+    existingCount: 2,
+  });
+  const httpFetched = createGoalItem({
+    title: 'External',
+    date: '2027-09-01',
+    bucket: 'travel',
+    style: 'polaroid',
+    imageUrl: 'https://upload.wikimedia.org/test.jpg',
+    existingCount: 3,
+  });
+
+  const stripped = stripEphemeralImages([local, blobFetched, uploaded, httpFetched]);
+  assert.equal(stripped[0].imageUrl, '/src/assets/images/arc_kyoto_bamboo_1798683264491.jpg');
+  assert.equal(stripped[1].imageUrl, undefined);
+  assert.equal(stripped[2].imageUrl, 'data:image/png;base64,iVBORw0KGgo=');
+  assert.equal(stripped[3].imageUrl, undefined);
 });

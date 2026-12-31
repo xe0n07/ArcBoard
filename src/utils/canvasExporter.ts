@@ -1,3 +1,4 @@
+import { jsPDF } from 'jspdf';
 import { NOTE_TINTS, PIN_COLORS, THEME_MAP } from '../data/presets';
 import type { BoardState, BoardThemeId, DeviceTarget, GoalItem, PinColor } from '../types';
 import {
@@ -5,12 +6,15 @@ import {
   formatDayMonthUpper,
   formatShortMonthYear,
   generateAirportCode,
+  PLACEMENT_BOUNDS,
 } from './boardLogic';
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    if (!src.startsWith('blob:') && !src.startsWith('data:')) {
+      img.crossOrigin = 'anonymous';
+    }
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
     img.src = src;
@@ -299,8 +303,8 @@ function drawBoardTitle(
   if (!board.showTitle || !title) return;
 
   const cx = width / 2;
-  const cy = device === 'mobile' ? height * 0.255 : height * 0.25;
-  const baseSize = device === 'mobile' ? Math.round(width * 0.046) : Math.round(height * 0.036);
+  const cy = device === 'mobile' ? height * 0.235 : height * 0.21;
+  const baseSize = device === 'mobile' ? Math.round(width * 0.044) : Math.round(height * 0.035);
 
   ctx.save();
   ctx.textAlign = 'center';
@@ -600,16 +604,22 @@ export async function renderBoardCanvas(
   );
   const imgMap = new Map<string, HTMLImageElement | null>(loadedEntries);
 
-  const unit = device === 'mobile' ? width * 0.4 : height * 0.34;
+  const unit =
+    device === 'mobile'
+      ? width * (board.goals.length > 6 ? 0.345 : 0.38)
+      : height * (board.goals.length > 6 ? 0.285 : 0.315);
+  const bounds = PLACEMENT_BOUNDS[device];
   const sorted = [...board.goals].sort((a, b) => a[device].zIndex - b[device].zIndex);
   for (const goal of sorted) {
     const pos = goal[device];
+    const safeX = Math.min(bounds.maxX, Math.max(bounds.minX, pos.x));
+    const safeY = Math.min(bounds.maxY, Math.max(bounds.minY, pos.y));
     drawGoalCard(
       ctx,
       goal,
       goal.imageUrl ? imgMap.get(goal.imageUrl) || null : null,
-      (pos.x / 100) * width,
-      (pos.y / 100) * height,
+      (safeX / 100) * width,
+      (safeY / 100) * height,
       unit,
       pos.rotation,
       pos.scale
@@ -619,16 +629,21 @@ export async function renderBoardCanvas(
   return canvas;
 }
 
+function boardSlug(title: string): string {
+  return (
+    (title || 'arcboard')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'arcboard'
+  );
+}
+
 export async function downloadWallpaper(
   board: BoardState,
   device: DeviceTarget
 ): Promise<string> {
   const canvas = await renderBoardCanvas(board, device);
-  const slug =
-    (board.title || 'arcboard')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'arcboard';
+  const slug = boardSlug(board.title);
   const suffix = device === 'mobile' ? '1206x2622' : '2560x1440';
   const link = document.createElement('a');
   link.href = canvas.toDataURL('image/png');
@@ -637,9 +652,11 @@ export async function downloadWallpaper(
   return link.download;
 }
 
+export type ShareGraphicFormat = 'ig_story' | 'x_post' | 'x_carousel_1' | 'x_carousel_2';
+
 export async function renderShareGraphic(
   board: BoardState,
-  format: 'ig_story' | 'x_post'
+  format: ShareGraphicFormat
 ): Promise<HTMLCanvasElement> {
   const width = format === 'ig_story' ? 1080 : 1200;
   const height = format === 'ig_story' ? 1920 : 675;
@@ -654,60 +671,141 @@ export async function renderShareGraphic(
   ctx.fillStyle = theme.isDark ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.22)';
   ctx.fillRect(0, 0, width, height);
 
-  const mobileCanvas = await renderBoardCanvas(board, 'mobile');
-  const laptopCanvas = await renderBoardCanvas(board, 'laptop');
-
   const textPrimary = theme.isDark ? '#fafafa' : '#111113';
-  const textMuted = theme.isDark ? 'rgba(244,244,245,0.78)' : '#52525b';
+  const textMuted = theme.isDark ? 'rgba(244,244,245,0.72)' : '#52525b';
+  const borderLine = theme.isDark ? 'rgba(255,255,255,0.2)' : 'rgba(10,10,11,0.16)';
 
   if (format === 'ig_story') {
+    // Single clean phone board only (no dual laptop+phone crowding)
+    const mobileCanvas = await renderBoardCanvas(board, 'mobile');
     ctx.textAlign = 'center';
     ctx.fillStyle = textPrimary;
-    ctx.font = '800 64px "Bricolage Grotesque", sans-serif';
+    ctx.font = '800 58px "Bricolage Grotesque", sans-serif';
     ctx.fillText(board.title || 'ArcBoard', width / 2, 165);
     ctx.fillStyle = textMuted;
-    ctx.font = '500 26px "DM Sans", sans-serif';
-    ctx.fillText('Phone + MacBook · ArcBoard', width / 2, 222);
+    ctx.font = '600 22px "JetBrains Mono", monospace';
+    ctx.fillText('PHONE WALLPAPER · ARCBOARD', width / 2, 214);
 
-    const lw = 860;
-    const lh = Math.round(lw * (9 / 16));
+    const pw = 684;
+    const ph = Math.round(pw * (2622 / 1206));
+    const px = Math.round((width - pw) / 2);
+    const py = 278;
+
     ctx.save();
-    drawRoundedRect(ctx, (width - lw) / 2, 320, lw, lh, 24);
-    ctx.clip();
-    ctx.drawImage(laptopCanvas, (width - lw) / 2, 320, lw, lh);
+    ctx.shadowColor = 'rgba(0,0,0,0.34)';
+    ctx.shadowBlur = 46;
+    ctx.shadowOffsetY = 20;
+    drawRoundedRect(ctx, px - 12, py - 12, pw + 24, ph + 24, 62);
+    ctx.fillStyle = '#09090b';
+    ctx.fill();
     ctx.restore();
 
-    const pw = 420;
-    const ph = Math.round(pw * (2622 / 1206));
     ctx.save();
-    drawRoundedRect(ctx, (width - pw) / 2, 870, pw, ph, 42);
+    drawRoundedRect(ctx, px, py, pw, ph, 52);
     ctx.clip();
-    ctx.drawImage(mobileCanvas, (width - pw) / 2, 870, pw, ph);
+    ctx.drawImage(mobileCanvas, px, py, pw, ph);
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = textMuted;
+    ctx.font = '500 20px "JetBrains Mono", monospace';
+    ctx.fillText('arcboard.archid.tech', width / 2, 1848);
+  } else if (format === 'x_carousel_2') {
+    // Carousel slide 2: Phone lock screen edition
+    const mobileCanvas = await renderBoardCanvas(board, 'mobile');
+    ctx.textAlign = 'left';
+    ctx.fillStyle = textMuted;
+    ctx.font = '600 18px "JetBrains Mono", monospace';
+    ctx.fillText('02 / 02 · PHONE LOCK SCREEN', 72, 198);
+
+    ctx.fillStyle = textPrimary;
+    ctx.font = '800 58px "Bricolage Grotesque", sans-serif';
+    ctx.fillText(board.title || 'ArcBoard', 72, 272);
+
+    ctx.fillStyle = textMuted;
+    ctx.font = '500 24px "DM Sans", sans-serif';
+    ctx.fillText('1206 × 2622 HD wallpaper.', 72, 326);
+    ctx.fillText('Every goal pinned below the clock.', 72, 362);
+
+    ctx.fillStyle = textMuted;
+    ctx.font = '600 16px "JetBrains Mono", monospace';
+    ctx.fillText('arcboard.archid.tech', 72, 594);
+
+    const pw = 258;
+    const ph = Math.round(pw * (2622 / 1206));
+    const px = 824;
+    const py = Math.round((height - ph) / 2);
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.34)';
+    ctx.shadowBlur = 32;
+    ctx.shadowOffsetY = 14;
+    drawRoundedRect(ctx, px - 8, py - 8, pw + 16, ph + 16, 36);
+    ctx.fillStyle = '#09090b';
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    drawRoundedRect(ctx, px, py, pw, ph, 30);
+    ctx.clip();
+    ctx.drawImage(mobileCanvas, px, py, pw, ph);
     ctx.restore();
   } else {
+    // x_post & x_carousel_1: single clean Laptop HD widescreen board
+    const laptopCanvas = await renderBoardCanvas(board, 'laptop');
+    const isCarousel = format === 'x_carousel_1';
+
     ctx.textAlign = 'left';
     ctx.fillStyle = textPrimary;
-    ctx.font = '800 44px "Bricolage Grotesque", sans-serif';
-    ctx.fillText(board.title || 'ArcBoard', 58, 92);
+    ctx.font = '800 38px "Bricolage Grotesque", sans-serif';
+    ctx.fillText(board.title || 'ArcBoard', 60, 74);
+
+    ctx.textAlign = 'right';
     ctx.fillStyle = textMuted;
-    ctx.font = '500 20px "DM Sans", sans-serif';
-    ctx.fillText('Phone + MacBook · ArcBoard', 58, 128);
+    ctx.font = '600 16px "JetBrains Mono", monospace';
+    ctx.fillText(
+      isCarousel ? '01 / 02 · SWIPE FOR PHONE →' : 'LAPTOP HD · ARCBOARD',
+      width - 60,
+      68
+    );
 
-    const lw = 700;
+    const lw = 896;
     const lh = Math.round(lw * (9 / 16));
+    const lx = Math.round((width - lw) / 2);
+    const ly = 104;
+
     ctx.save();
-    drawRoundedRect(ctx, 58, 175, lw, lh, 18);
-    ctx.clip();
-    ctx.drawImage(laptopCanvas, 58, 175, lw, lh);
+    ctx.shadowColor = 'rgba(0,0,0,0.3)';
+    ctx.shadowBlur = 34;
+    ctx.shadowOffsetY = 16;
+    drawRoundedRect(ctx, lx - 6, ly - 6, lw + 12, lh + 12, 20);
+    ctx.fillStyle = '#09090b';
+    ctx.fill();
     ctx.restore();
 
-    const pw = 235;
-    const ph = Math.round(pw * (2622 / 1206));
     ctx.save();
-    drawRoundedRect(ctx, 845, 92, pw, ph, 28);
+    drawRoundedRect(ctx, lx, ly, lw, lh, 14);
     ctx.clip();
-    ctx.drawImage(mobileCanvas, 845, 92, pw, ph);
+    ctx.drawImage(laptopCanvas, lx, ly, lw, lh);
     ctx.restore();
+
+    ctx.strokeStyle = borderLine;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(60, 628);
+    ctx.lineTo(width - 60, 628);
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = textMuted;
+    ctx.font = '500 15px "JetBrains Mono", monospace';
+    ctx.fillText('2560 × 1440 · arcboard.archid.tech', 60, 654);
+    if (isCarousel) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = textPrimary;
+      ctx.font = '600 15px "JetBrains Mono", monospace';
+      ctx.fillText('Swipe left →', width - 60, 654);
+    }
   }
 
   return canvas;
@@ -715,12 +813,72 @@ export async function renderShareGraphic(
 
 export async function downloadShareGraphic(
   board: BoardState,
-  format: 'ig_story' | 'x_post'
+  format: ShareGraphicFormat
 ): Promise<string> {
   const canvas = await renderShareGraphic(board, format);
   const link = document.createElement('a');
   link.href = canvas.toDataURL('image/png');
-  link.download = `arcboard-${format}.png`;
+  link.download = `${boardSlug(board.title)}-${format}.png`;
   link.click();
   return link.download;
+}
+
+function getThemeBgHex(themeId: BoardThemeId): string {
+  switch (themeId) {
+    case 'mat_green': return '#2d7351';
+    case 'blueprint_blue': return '#1d1d20';
+    case 'midnight_grid': return '#0e0e10';
+    case 'terracotta': return '#964c3a';
+    case 'walnut': return '#7d5837';
+    case 'linen': return '#dfd6c7';
+    case 'oxblood': return '#3d1c1f';
+    default: return '#fafaf8';
+  }
+}
+
+// Color-print ready PDF export (Landscape A4 by default for wall pinning)
+export async function downloadBoardPdf(
+  board: BoardState,
+  orientation: 'landscape' | 'portrait' = 'landscape'
+): Promise<string> {
+  const device: DeviceTarget = orientation === 'landscape' ? 'laptop' : 'mobile';
+  const canvas = await renderBoardCanvas(board, device);
+  const imgData = canvas.toDataURL('image/png', 1.0);
+
+  const pdf = new jsPDF({
+    orientation,
+    unit: 'mm',
+    format: 'a4',
+    compress: true,
+  });
+
+  const pageW = pdf.internal.pageSize.getWidth();
+  const pageH = pdf.internal.pageSize.getHeight();
+
+  // Fill entire page with matching theme tone for seamless color printing
+  const bg = getThemeBgHex(board.theme);
+  pdf.setFillColor(bg);
+  pdf.rect(0, 0, pageW, pageH, 'F');
+
+  const imgRatio = canvas.width / canvas.height;
+  const pageRatio = pageW / pageH;
+  const margin = 8;
+  const maxW = pageW - margin * 2;
+  const maxH = pageH - margin * 2;
+
+  let drawW = maxW;
+  let drawH = maxW / imgRatio;
+  if (drawH > maxH || imgRatio < pageRatio) {
+    drawH = maxH;
+    drawW = maxH * imgRatio;
+  }
+
+  const offsetX = (pageW - drawW) / 2;
+  const offsetY = (pageH - drawH) / 2;
+
+  pdf.addImage(imgData, 'PNG', offsetX, offsetY, drawW, drawH, undefined, 'FAST');
+
+  const filename = `${boardSlug(board.title)}-print-${orientation}.pdf`;
+  pdf.save(filename);
+  return filename;
 }

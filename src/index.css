@@ -229,7 +229,7 @@
   animation: heroFloatLaptop 8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 
-/* MacBook Hero Drag-and-Drop Sequence (8s loop, cursor & card[index=1] move in exact lockstep)
+/* Laptop Hero Drag-and-Drop Sequence (8s loop, cursor & card[index=1] move in exact lockstep)
    Card 1 starts at left: 50%, top: 48%.
    0%-14%: cursor glides onto card 1
    14%-20%: cursor grabs card 1 (lifts slightly)
@@ -467,6 +467,59 @@
   animation: enterRise 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
 }
 
+/* Continuous sparkling twinkle for the Build in 2 steps button icon */
+@keyframes sparkleIconLoop {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  20% {
+    transform: scale(1.22) rotate(14deg);
+    opacity: 0.85;
+  }
+  40% {
+    transform: scale(0.95) rotate(-8deg);
+    opacity: 1;
+  }
+  60% {
+    transform: scale(1.18) rotate(10deg);
+    opacity: 0.9;
+  }
+  80% {
+    transform: scale(1) rotate(-4deg);
+    opacity: 1;
+  }
+}
+
+.sparkle-icon-loop {
+  animation: sparkleIconLoop 2.4s ease-in-out infinite;
+  transform-origin: center;
+}
+
+/* Ongoing bouncy floating attention animation for bottom-center Open studio button */
+@keyframes floatOpenStudioBounce {
+  0%, 100% {
+    transform: translate(-50%, 0);
+  }
+  40% {
+    transform: translate(-50%, -8px);
+  }
+  62% {
+    transform: translate(-50%, -2px);
+  }
+  78% {
+    transform: translate(-50%, -5px);
+  }
+}
+
+.float-open-studio-bounce {
+  animation: floatOpenStudioBounce 2.2s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+}
+
+.float-open-studio-bounce:hover {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -482,6 +535,8 @@
   .cursor-ripple-laptop,
   .cursor-ripple-phone,
   .cta-attention-hop,
+  .sparkle-icon-loop,
+  .float-open-studio-bounce,
   .enter-rise,
   .enter-rise-delay-1,
   .enter-rise-delay-2 {

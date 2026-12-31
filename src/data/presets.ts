@@ -183,8 +183,8 @@ export const DEFAULT_GOALS: GoalItem[] = [
     noteTint: 'cream',
     subtitle: 'Bamboo mornings',
     reached: false,
-    mobile: { x: 27, y: 40, rotation: -2.4, scale: 0.84, zIndex: 2 },
-    laptop: { x: 20, y: 48, rotation: -2.2, scale: 0.94, zIndex: 2 },
+    mobile: { x: 27, y: 40, rotation: -2.0, scale: 0.78, zIndex: 2 },
+    laptop: { x: 20, y: 49, rotation: -2.0, scale: 0.86, zIndex: 2 },
   },
   {
     id: 'goal-coast',
@@ -225,8 +225,8 @@ export const DEFAULT_GOALS: GoalItem[] = [
     noteTint: 'slate',
     subtitle: 'Paid in full',
     reached: false,
-    mobile: { x: 73, y: 60, rotation: -1.8, scale: 0.82, zIndex: 5 },
-    laptop: { x: 20, y: 76, rotation: 1.6, scale: 0.94, zIndex: 5 },
+    mobile: { x: 73, y: 60, rotation: -1.6, scale: 0.78, zIndex: 5 },
+    laptop: { x: 20, y: 78, rotation: 1.5, scale: 0.86, zIndex: 5 },
   },
   {
     id: 'goal-loft',

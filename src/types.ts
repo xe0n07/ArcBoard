@@ -49,6 +49,7 @@ export interface GoalItem {
   bucket: GoalBucket;
   style: CardStyleId;
   imageUrl?: string;
+  isEphemeralImage?: boolean;
   pinColor: PinColor;
   noteTint: NoteTint;
   subtitle?: string;

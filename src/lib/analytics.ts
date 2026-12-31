@@ -18,6 +18,7 @@ export type AnalyticsEventType =
   | 'download_laptop'
   | 'download_ig_story'
   | 'download_x_post'
+  | 'download_pdf'
   | 'share_open';
 
 type DeviceClass = 'desktop' | 'mobile' | 'tablet';

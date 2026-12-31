@@ -9,8 +9,8 @@ import type {
 } from '../types';
 
 export const PLACEMENT_BOUNDS = {
-  mobile: { minX: 18, maxX: 82, minY: 32, maxY: 88 },
-  laptop: { minX: 12, maxX: 88, minY: 38, maxY: 85 },
+  mobile: { minX: 18, maxX: 82, minY: 36, maxY: 86 },
+  laptop: { minX: 12, maxX: 88, minY: 42, maxY: 84 },
 } as const;
 
 export const SCALE_BOUNDS = { min: 0.55, max: 1.5 } as const;
@@ -77,7 +77,7 @@ export function formatShortMonthYear(dateStr: string): string {
 
 export function formatDayMonthUpper(dateStr: string): { day: string; month: string; year: string } {
   const d = parseIsoDate(dateStr);
-  if (!d) return { day: '—', month: 'TBD', year: '' };
+  if (!d) return { day: '--', month: 'TBD', year: '' };
   return {
     day: String(d.getUTCDate()),
     month: UPPER_MONTHS[d.getUTCMonth()],
@@ -158,39 +158,66 @@ export function generateAirportCode(title: string): string {
   return 'DST';
 }
 
-// Balanced non-overlapping pinboard grids below the lock clock + title zone
-const MOBILE_SLOTS: Array<{ x: number; y: number; rotation: number; scale: number }> = [
-  { x: 28, y: 40, rotation: -2.2, scale: 0.92 },
-  { x: 72, y: 41, rotation: 2.0, scale: 0.90 },
-  { x: 28, y: 60, rotation: 1.4, scale: 0.92 },
-  { x: 72, y: 61, rotation: -1.8, scale: 0.90 },
-  { x: 28, y: 79, rotation: -1.4, scale: 0.92 },
-  { x: 72, y: 79, rotation: 1.8, scale: 0.90 },
-  { x: 50, y: 50, rotation: -0.8, scale: 0.88 },
-  { x: 50, y: 70, rotation: 0.9, scale: 0.88 },
+// Clean, balanced pinboard grids below the lock clock + title plaque safe zone.
+// For 7 to 8 pins we automatically switch to crisp 2x4 (mobile) and 4x2 (laptop) grids
+// so no card ever collides with the board title plaque or another card.
+const MOBILE_SLOTS_6: Array<{ x: number; y: number; rotation: number; scale: number }> = [
+  { x: 28, y: 41, rotation: -1.8, scale: 0.84 },
+  { x: 72, y: 41.5, rotation: 1.8, scale: 0.84 },
+  { x: 28, y: 60, rotation: 1.2, scale: 0.84 },
+  { x: 72, y: 60.5, rotation: -1.4, scale: 0.84 },
+  { x: 28, y: 79, rotation: -1.2, scale: 0.84 },
+  { x: 72, y: 79.5, rotation: 1.4, scale: 0.84 },
 ];
 
-const LAPTOP_SLOTS: Array<{ x: number; y: number; rotation: number; scale: number }> = [
-  { x: 20, y: 48, rotation: -2.0, scale: 0.94 },
-  { x: 50, y: 49, rotation: 1.2, scale: 0.94 },
-  { x: 80, y: 48, rotation: 2.2, scale: 0.94 },
-  { x: 20, y: 77, rotation: 1.4, scale: 0.94 },
-  { x: 50, y: 77, rotation: -1.4, scale: 0.94 },
-  { x: 80, y: 77, rotation: -2.0, scale: 0.94 },
-  { x: 35, y: 63, rotation: -1.2, scale: 0.90 },
-  { x: 65, y: 63, rotation: 1.2, scale: 0.90 },
+const MOBILE_SLOTS_8: Array<{ x: number; y: number; rotation: number; scale: number }> = [
+  { x: 27, y: 39.5, rotation: -1.4, scale: 0.72 },
+  { x: 73, y: 40, rotation: 1.4, scale: 0.72 },
+  { x: 27, y: 54, rotation: 1.1, scale: 0.72 },
+  { x: 73, y: 54.5, rotation: -1.2, scale: 0.72 },
+  { x: 27, y: 68.5, rotation: -1.0, scale: 0.72 },
+  { x: 73, y: 69, rotation: 1.2, scale: 0.72 },
+  { x: 27, y: 82.5, rotation: 0.9, scale: 0.72 },
+  { x: 73, y: 82.5, rotation: -0.9, scale: 0.72 },
 ];
+
+const LAPTOP_SLOTS_6: Array<{ x: number; y: number; rotation: number; scale: number }> = [
+  { x: 20, y: 48, rotation: -1.6, scale: 0.90 },
+  { x: 50, y: 48.5, rotation: 0.9, scale: 0.90 },
+  { x: 80, y: 48, rotation: 1.6, scale: 0.90 },
+  { x: 20, y: 76, rotation: 1.2, scale: 0.90 },
+  { x: 50, y: 76, rotation: -1.1, scale: 0.90 },
+  { x: 80, y: 76, rotation: -1.4, scale: 0.90 },
+];
+
+const LAPTOP_SLOTS_8: Array<{ x: number; y: number; rotation: number; scale: number }> = [
+  { x: 15.5, y: 46, rotation: -1.4, scale: 0.80 },
+  { x: 38.5, y: 46.5, rotation: 0.9, scale: 0.80 },
+  { x: 61.5, y: 46.5, rotation: -0.9, scale: 0.80 },
+  { x: 84.5, y: 46, rotation: 1.4, scale: 0.80 },
+  { x: 15.5, y: 75, rotation: 1.2, scale: 0.80 },
+  { x: 38.5, y: 75, rotation: -1.0, scale: 0.80 },
+  { x: 61.5, y: 75, rotation: 1.0, scale: 0.80 },
+  { x: 84.5, y: 75, rotation: -1.2, scale: 0.80 },
+];
+
+function getSlotsForCount(count: number, device: DeviceTarget) {
+  if (device === 'mobile') {
+    return count > 6 ? MOBILE_SLOTS_8 : MOBILE_SLOTS_6;
+  }
+  return count > 6 ? LAPTOP_SLOTS_8 : LAPTOP_SLOTS_6;
+}
 
 export function generateAutoLayout(
   count: number,
   device: DeviceTarget,
   seedOffset = 0
 ): ItemPlacement[] {
-  const slots = device === 'mobile' ? MOBILE_SLOTS : LAPTOP_SLOTS;
+  const slots = getSlotsForCount(count, device);
   const results: ItemPlacement[] = [];
   for (let i = 0; i < count; i += 1) {
     const slot = slots[(i + seedOffset) % slots.length];
-    const jitterAngle = (((i + seedOffset) * 5) % 3 - 1) * 0.8;
+    const jitterAngle = (((i + seedOffset) * 5) % 3 - 1) * 0.6;
     results.push(
       clampPlacement(
         {
@@ -221,6 +248,19 @@ export function applyAutoLayout(
   }));
 }
 
+export function stripEphemeralImages(goals: GoalItem[]): GoalItem[] {
+  return goals.map((goal) => {
+    const isTemp =
+      goal.isEphemeralImage === true ||
+      Boolean(goal.imageUrl && (goal.imageUrl.startsWith('blob:') || /^https?:\/\//i.test(goal.imageUrl)));
+    if (!isTemp) return goal;
+    const { imageUrl: _removed, isEphemeralImage: _flag, ...rest } = goal;
+    void _removed;
+    void _flag;
+    return rest;
+  });
+}
+
 export function createGoalItem(params: {
   title: string;
   date: string;
@@ -231,11 +271,14 @@ export function createGoalItem(params: {
   metric?: string;
   subtitle?: string;
   imageUrl?: string;
+  isEphemeralImage?: boolean;
   existingCount: number;
 }): GoalItem {
   const id = `goal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-  const mobileSlot = MOBILE_SLOTS[params.existingCount % MOBILE_SLOTS.length];
-  const laptopSlot = LAPTOP_SLOTS[params.existingCount % LAPTOP_SLOTS.length];
+  const mobileSlots = getSlotsForCount(params.existingCount + 1, 'mobile');
+  const laptopSlots = getSlotsForCount(params.existingCount + 1, 'laptop');
+  const mobileSlot = mobileSlots[params.existingCount % mobileSlots.length];
+  const laptopSlot = laptopSlots[params.existingCount % laptopSlots.length];
   const defaultPinByBucket: Record<GoalBucket, PinColor> = {
     travel: 'cobalt',
     fitness: 'crimson',
@@ -259,6 +302,7 @@ export function createGoalItem(params: {
     metric: params.metric?.trim().slice(0, 20),
     subtitle: params.subtitle?.trim().slice(0, 44),
     imageUrl: params.imageUrl,
+    isEphemeralImage: params.isEphemeralImage,
     reached: false,
     mobile: clampPlacement({ ...mobileSlot, zIndex: params.existingCount + 2 }, 'mobile'),
     laptop: clampPlacement({ ...laptopSlot, zIndex: params.existingCount + 2 }, 'laptop'),

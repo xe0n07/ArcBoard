@@ -148,7 +148,7 @@ export function BoardCanvas({
   const renderedBoardTitle = showBoardTitle ? (
     <div
       className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-[6%]"
-      style={{ top: isLaptop ? (previewMode === 'lock' ? '26.5%' : '8%') : previewMode === 'lock' ? '24%' : '8%' }}
+      style={{ top: isLaptop ? (previewMode === 'lock' ? '26.5%' : '7%') : previewMode === 'lock' ? '24%' : '7%' }}
     >
       {board.titleStyle === 'plate' ? (
         <div
@@ -261,7 +261,7 @@ export function BoardCanvas({
         </div>
       )}
 
-      {/* MacBook Pro screen-only top center notch */}
+      {/* Laptop display top center camera notch */}
       {isLaptop && (
         <div
           className="pointer-events-none absolute left-1/2 top-0 z-30 flex -translate-x-1/2 items-center justify-center rounded-b-[6px] bg-black shadow-[0_1px_4px_rgba(0,0,0,0.45)]"
@@ -280,20 +280,20 @@ export function BoardCanvas({
         </div>
       )}
 
-      {/* MacBook Lock Screen chrome */}
+      {/* Laptop Lock Screen chrome */}
       {previewMode === 'lock' && isLaptop && (
-        <div className="pointer-events-none absolute inset-x-0 top-[7.5%] z-20 text-center">
+        <div className="pointer-events-none absolute inset-x-0 top-[5.5%] z-20 text-center">
           {!isMini && (
             <div
               className={`font-medium tracking-tight opacity-85 whitespace-nowrap ${clockColor}`}
-              style={{ fontSize: `${Math.max(5.5, Math.round(11.5 * responsiveFactor))}px` }}
+              style={{ fontSize: `${Math.max(5.5, Math.round(11 * responsiveFactor))}px` }}
             >
               Wednesday, December 30
             </div>
           )}
           <div
             className={`font-display font-bold leading-[0.95] tracking-tight tabular-nums ${clockColor}`}
-            style={{ fontSize: `${Math.max(14, Math.round(58 * responsiveFactor))}px` }}
+            style={{ fontSize: `${Math.max(13, Math.round(48 * responsiveFactor))}px` }}
           >
             9:41
           </div>
@@ -433,7 +433,7 @@ export function BoardCanvas({
   return (
     <div className={`relative w-full min-w-0 ${className}`}>
       {isLaptop ? (
-        /* Apple MacBook Pro 16" Display Only (no laptop base) with ultra-thin black bezel & metallic rim */
+        /* Laptop display frame only (no keyboard base) with ultra-thin black bezel & metallic rim */
         <div
           className="relative w-full bg-[#09090b] shadow-[0_32px_68px_-22px_rgba(0,0,0,0.52)] ring-[1.5px] ring-zinc-400/55"
           style={{
@@ -460,7 +460,7 @@ export function BoardCanvas({
 
       {interactive && showToolbar && selectedGoal && (
         <div
-          className="glass-panel mt-3 flex flex-wrap items-center justify-center gap-1 rounded-2xl px-2.5 py-1.5"
+          className="mt-3 flex flex-wrap items-center justify-center gap-1 border border-zinc-950/15 bg-white px-2.5 py-1.5"
           role="toolbar"
           aria-label="Pin transform controls"
         >
