@@ -15,6 +15,7 @@ export type BoardThemeId =
   | 'oxblood';
 
 export type CardStyleId =
+  | 'cutout'
   | 'polaroid'
   | 'poster'
   | 'boarding'
@@ -62,6 +63,7 @@ export interface GoalItem {
   tileKind?: GoalTileKind;
   imageUrl?: string;
   isEphemeralImage?: boolean;
+  cutoutMode?: 'full' | 'cutout';
   pinColor: PinColor;
   noteTint: NoteTint;
   subtitle?: string;

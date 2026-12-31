@@ -1,5 +1,6 @@
 import {
   ArrowDown,
+  Bookmark,
   Check,
   Download,
   Eye,
@@ -7,6 +8,7 @@ import {
   FileDown,
   Instagram,
   Laptop,
+  Layers,
   LayoutGrid,
   Moon,
   Redo2,
@@ -17,14 +19,15 @@ import {
   Sun,
   Type,
   Undo2,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { BlurredPreviewTeaser } from './components/BlurredPreviewTeaser';
 import { BoardCanvas } from './components/BoardCanvas';
 import { ClickBurstLayer } from './components/ClickBurstLayer';
 import { GoalEditorPanel } from './components/GoalEditorPanel';
+import { NewYearTicker } from './components/NewYearTicker';
 import { OnboardingWizard } from './components/OnboardingWizard';
+import { SavedPinsDrawer } from './components/SavedPinsDrawer';
 import { ShareModal, type ShareTab } from './components/ShareModal';
 import { ShowcaseSection } from './components/ShowcaseSection';
 import { BOARD_STYLES, DEFAULT_GOALS, THEMES, THEME_MAP } from './data/presets';
@@ -33,7 +36,6 @@ import type {
   BoardState,
   BoardStyleId,
   BoardThemeId,
-  BoardTitleStyle,
   DeviceTarget,
   GoalItem,
   ItemPlacement,
@@ -41,7 +43,7 @@ import type {
   ShowcaseTemplate,
   StudioViewMode,
 } from './types';
-import { applyAutoLayout, sanitizeBoardTitle, stripEphemeralImages } from './utils/boardLogic';
+import { applyAutoLayout, sanitizeBoardTitle } from './utils/boardLogic';
 import {
   downloadBoardPdf,
   downloadShareGraphic,
@@ -49,14 +51,15 @@ import {
 } from './utils/canvasExporter';
 import { CURSOR_CSS_VARS } from './utils/cursorAssets';
 import {
-  loadSoundPreference,
-  playPinDropSound,
-  playSoftClick,
-  playStampSound,
-  saveSoundPreference,
-} from './utils/sounds';
+  clearSavedPinsStorage,
+  loadSavedPins,
+  mergeSavedPins,
+  persistSavedPins,
+  savedPinsToGoals,
+  type SavedPinRecord,
+} from './utils/savedPinsVault';
 
-const STORAGE_KEY = 'arcboard_state_v2';
+const LEGACY_BOARD_STORAGE_KEY = 'arcboard_state_v2';
 const UI_MODE_KEY = 'arcboard_ui_mode_v1';
 const MAX_HISTORY = 40;
 
@@ -71,52 +74,12 @@ const DEFAULT_BOARD: BoardState = {
   goals: DEFAULT_GOALS,
 };
 
-function isValidBoardStyle(value: unknown): value is BoardStyleId {
-  return (
-    value === 'pinboard' ||
-    value === 'gallery_frame' ||
-    value === 'mood_wall' ||
-    value === 'scrapbook'
-  );
-}
-
-function loadLocalBoard(): BoardState {
+// Board intentionally opens fresh on every visit; clear any legacy saved board instance.
+function clearLegacyBoardStorage() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_BOARD;
-    const parsed = JSON.parse(raw) as Partial<BoardState>;
-    const theme = parsed.theme && THEME_MAP[parsed.theme] ? parsed.theme : 'drafting_white';
-    const titleStyle: BoardTitleStyle =
-      parsed.titleStyle === 'clean' || parsed.titleStyle === 'bold' || parsed.titleStyle === 'plate'
-        ? parsed.titleStyle
-        : 'plate';
-    const boardStyle: BoardStyleId = isValidBoardStyle(parsed.boardStyle)
-      ? parsed.boardStyle
-      : 'pinboard';
-    const loadedGoals =
-      Array.isArray(parsed.goals) && parsed.goals.length > 0
-        ? stripEphemeralImages(parsed.goals)
-        : DEFAULT_GOALS;
-    return {
-      title: typeof parsed.title === 'string' ? sanitizeBoardTitle(parsed.title) : 'LOCK IN',
-      year:
-        typeof parsed.year === 'string' && parsed.year.trim().length > 0
-          ? parsed.year.trim().slice(0, 8)
-          : '2027',
-      showTitle: typeof parsed.showTitle === 'boolean' ? parsed.showTitle : true,
-      titleStyle,
-      boardStyle,
-      theme,
-      revealDate:
-        typeof parsed.revealDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.revealDate)
-          ? parsed.revealDate
-          : '2027-12-31',
-      blurredSnapshot:
-        typeof parsed.blurredSnapshot === 'string' ? parsed.blurredSnapshot : undefined,
-      goals: loadedGoals,
-    };
+    localStorage.removeItem(LEGACY_BOARD_STORAGE_KEY);
   } catch {
-    return DEFAULT_BOARD;
+    // Ignore storage errors
   }
 }
 
@@ -158,11 +121,15 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Will switching board styles delete my goals?',
-    a: 'Never. Switching between Pinboard, Gallery Frame, Mood Wall, and Scrapbook keeps all your goals, target dates, photos, notes, and reached stamps intact.',
+    a: 'Never. Switching between Pinboard, Scrapbook, Mood Wall, and Gallery Frame keeps all your goals, target dates, photos, notes, and reached stamps intact.',
   },
   {
     q: 'How safe is the Share blurred teaser?',
     a: 'Before applying the paint-brush smear, frosted glass veil, or pixel mosaic, ArcBoard mathematically downscales your board to a tiny grid so text, numbers, and faces cannot be recovered.',
+  },
+  {
+    q: 'Does my board stay saved if I come back months later?',
+    a: 'Your canvas always opens fresh on each visit, and reloading warns you about unsaved changes. Any goal pins you add or edit are saved privately in your browser (local storage plus a 1-year cookie backup) so you can restore them anytime with no login.',
   },
   {
     q: 'How do I remember to reveal my board later?',
@@ -171,11 +138,13 @@ const FAQ_ITEMS = [
 ];
 
 export default function App() {
-  const [board, setBoard] = useState<BoardState>(loadLocalBoard);
+  const [board, setBoard] = useState<BoardState>(DEFAULT_BOARD);
+  const [isDirty, setIsDirty] = useState(false);
+  const [savedPins, setSavedPins] = useState<SavedPinRecord[]>(loadSavedPins);
+  const [isSavedPinsOpen, setIsSavedPinsOpen] = useState(false);
   const [past, setPast] = useState<BoardState[]>([]);
   const [future, setFuture] = useState<BoardState[]>([]);
   const [isDark, setIsDark] = useState<boolean>(loadInitialDarkMode);
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(loadSoundPreference);
   const [studioView, setStudioView] = useState<StudioViewMode>('dual');
   const [activeDevice, setActiveDevice] = useState<DeviceTarget>('laptop');
   const [previewMode, setPreviewMode] = useState<PreviewMode>('lock');
@@ -190,6 +159,7 @@ export default function App() {
 
   // Inject zero-lag native 3D CSS cursor assets on fine-pointer desktop devices only
   useEffect(() => {
+    clearLegacyBoardStorage();
     const finePointer = window.matchMedia?.('(pointer: fine)').matches;
     if (!finePointer) return;
     const rootStyle = document.documentElement.style;
@@ -197,6 +167,18 @@ export default function App() {
       rootStyle.setProperty(key, value);
     });
   }, []);
+
+  // Warn user with browser's native "Unsaved changes" dialog when reloading/closing with edits
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+      return '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
 
   // Warm light / dark mode sync
   useEffect(() => {
@@ -208,6 +190,15 @@ export default function App() {
     }
   }, [isDark]);
 
+  // Keep lightweight text-only goal pins backed up in localStorage + 1-year cookie
+  const savePinsToVault = useCallback((goalsToSave: GoalItem[]) => {
+    setSavedPins((prev) => {
+      const next = mergeSavedPins(prev, goalsToSave);
+      persistSavedPins(next);
+      return next;
+    });
+  }, []);
+
   // Helper to commit an undoable board change
   const commitBoard = useCallback((updater: (prev: BoardState) => BoardState) => {
     setBoard((prev) => {
@@ -215,6 +206,7 @@ export default function App() {
       if (next === prev) return prev;
       setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), prev]);
       setFuture([]);
+      setIsDirty(true);
       return next;
     });
   }, []);
@@ -227,10 +219,9 @@ export default function App() {
         setFuture((f) => [current, ...f.slice(0, MAX_HISTORY - 1)]);
         return previous;
       });
-      playSoftClick(soundEnabled);
       return prevPast.slice(0, -1);
     });
-  }, [soundEnabled]);
+  }, []);
 
   const handleRedo = useCallback(() => {
     setFuture((prevFuture) => {
@@ -240,10 +231,9 @@ export default function App() {
         setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), current]);
         return next;
       });
-      playSoftClick(soundEnabled);
       return prevFuture.slice(1);
     });
-  }, [soundEnabled]);
+  }, []);
 
   // Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z keyboard shortcuts
   useEffect(() => {
@@ -296,38 +286,15 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    try {
-      // Never persist browser-fetched internet photos; they disappear on refresh
-      const persistable: BoardState = {
-        ...board,
-        goals: stripEphemeralImages(board.goals),
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
-    } catch {
-      // Ignore quota errors with large uploaded images
-    }
-  }, [board]);
-
-  const toggleSound = () => {
-    setSoundEnabled((prev) => {
-      const next = !prev;
-      saveSoundPreference(next);
-      if (next) playSoftClick(true);
-      showToast(next ? 'Soft sounds enabled' : 'Sounds muted');
-      return next;
-    });
-  };
+  // Board instances intentionally reset on reopen/reload (no auto-persistence of board state).
 
   const setTheme = (theme: BoardThemeId) => {
     commitBoard((prev) => ({ ...prev, theme }));
-    playSoftClick(soundEnabled);
     void trackEvent('theme_change', { theme, detail: THEME_MAP[theme]?.label });
   };
 
   const setBoardStyle = (boardStyle: BoardStyleId) => {
     commitBoard((prev) => ({ ...prev, boardStyle }));
-    playSoftClick(soundEnabled);
     void trackEvent('theme_change', { theme: board.theme, detail: `style_${boardStyle}` });
   };
 
@@ -340,15 +307,29 @@ export default function App() {
           : nextGoals;
       return { ...prev, goals: layoutGoals };
     });
-    playPinDropSound(soundEnabled);
-    showToast(`Added "${goal.title}"`);
+    savePinsToVault([goal]);
+    showToast(`Added "${goal.title}" & saved pin`);
   };
 
   const handleUpdateGoal = (id: string, patch: Partial<GoalItem>) => {
+    const existing = board.goals.find((g) => g.id === id);
+    const updatedGoal = existing ? { ...existing, ...patch } : null;
     commitBoard((prev) => ({
       ...prev,
       goals: prev.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)),
     }));
+    // Save text/style edits privately so returning users keep their pins
+    const hasDurableField =
+      patch.title !== undefined ||
+      patch.date !== undefined ||
+      patch.metric !== undefined ||
+      patch.subtitle !== undefined ||
+      patch.style !== undefined ||
+      patch.tileKind !== undefined ||
+      patch.bucket !== undefined;
+    if (updatedGoal && hasDurableField) {
+      savePinsToVault([updatedGoal]);
+    }
   };
 
   const handleDeleteGoal = (id: string) => {
@@ -357,7 +338,6 @@ export default function App() {
       goals: prev.goals.filter((g) => g.id !== id),
     }));
     if (selectedGoalId === id) setSelectedGoalId(null);
-    playSoftClick(soundEnabled);
   };
 
   const handleUpdatePlacement = (id: string, device: DeviceTarget, next: ItemPlacement) => {
@@ -367,6 +347,7 @@ export default function App() {
       setFuture([]);
       lastDragCommitRef.current = now;
     }
+    setIsDirty(true);
     setBoard((prev) => ({
       ...prev,
       goals: prev.goals.map((g) => (g.id === id ? { ...g, [device]: next } : g)),
@@ -396,7 +377,6 @@ export default function App() {
         nextSeed
       ),
     }));
-    playPinDropSound(soundEnabled);
     showToast('Rebalanced pins');
   };
 
@@ -411,7 +391,6 @@ export default function App() {
       goals: tpl.goals,
     }));
     setSelectedGoalId(tpl.goals[0]?.id || null);
-    playPinDropSound(soundEnabled);
     void trackEvent('template_load', { theme: tpl.theme, detail: `${tpl.boardStyle}_${tpl.title}` });
     document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth' });
     showToast(`Loaded "${tpl.title}"`);
@@ -432,14 +411,55 @@ export default function App() {
       theme: payload.theme,
       goals: payload.goals,
     }));
+    savePinsToVault(payload.goals);
     setSelectedGoalId(payload.goals[0]?.id || null);
-    playPinDropSound(soundEnabled);
     void trackEvent('wizard_generate', {
       theme: payload.theme,
       detail: `${payload.boardStyle}_${payload.goals.length}goals`,
     });
     document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth' });
-    showToast('Your ArcBoard is ready. Download free HD or share blurred below.');
+    showToast('Your ArcBoard is ready. Pins saved privately in this browser.');
+  };
+
+  const handleSaveCurrentPins = () => {
+    savePinsToVault(board.goals);
+    showToast(`Saved ${board.goals.length} pins in this browser`);
+  };
+
+  const handleAddSavedPin = (record: SavedPinRecord) => {
+    const [restored] = savedPinsToGoals([record], layoutSeed + board.goals.length);
+    if (!restored) return;
+    commitBoard((prev) => ({
+      ...prev,
+      goals: applyAutoLayout([...prev.goals, restored], 'both', layoutSeed),
+    }));
+    setSelectedGoalId(restored.id);
+    showToast(`Added "${record.title}"`);
+  };
+
+  const handleRestoreAllSavedPins = () => {
+    if (savedPins.length === 0) return;
+    const restoredGoals = savedPinsToGoals(savedPins, layoutSeed);
+    commitBoard((prev) => ({
+      ...prev,
+      goals: restoredGoals,
+    }));
+    setSelectedGoalId(restoredGoals[0]?.id || null);
+    showToast(`Restored ${restoredGoals.length} saved pins`);
+  };
+
+  const handleRemoveSavedPin = (id: string) => {
+    setSavedPins((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      persistSavedPins(next);
+      return next;
+    });
+  };
+
+  const handleClearAllSavedPins = () => {
+    setSavedPins([]);
+    clearSavedPinsStorage();
+    showToast('Cleared saved pins from this browser');
   };
 
   const handleExportDevice = async (device: DeviceTarget) => {
@@ -511,30 +531,21 @@ export default function App() {
           </a>
 
           <nav className="hidden items-center gap-7 md:flex" aria-label="Primary navigation">
-            <a href="#quick-build" className="whitespace-nowrap text-sm font-medium text-zinc-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
+            <a href="#quick-build" className="nav-draft-link whitespace-nowrap text-sm font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
               Quick build
             </a>
-            <a href="#studio" className="whitespace-nowrap text-sm font-medium text-zinc-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
+            <a href="#studio" className="nav-draft-link whitespace-nowrap text-sm font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
               Studio
             </a>
-            <a href="#gallery" className="whitespace-nowrap text-sm font-medium text-zinc-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
+            <a href="#gallery" className="nav-draft-link whitespace-nowrap text-sm font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
               Starters
             </a>
-            <a href="#faq" className="whitespace-nowrap text-sm font-medium text-zinc-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
+            <a href="#faq" className="nav-draft-link whitespace-nowrap text-sm font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
               FAQ
             </a>
           </nav>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={toggleSound}
-              aria-label={soundEnabled ? 'Mute sounds' : 'Enable soft sounds'}
-              title={soundEnabled ? 'Sounds on' : 'Sounds off'}
-              className="flex h-9 w-9 items-center justify-center border border-zinc-950/12 bg-white/70 text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950 dark:border-zinc-700 dark:bg-[#1f1d1a]/80 dark:text-zinc-300 dark:hover:border-[#f5f2ec] dark:hover:text-white"
-            >
-              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-            </button>
             <button
               type="button"
               onClick={() => setIsDark((prev) => !prev)}
@@ -556,13 +567,24 @@ export default function App() {
         </div>
       </header>
 
+      <NewYearTicker />
+
       <main>
         {/* Full-width Hero */}
         <section className="yc-grid-backdrop relative w-full overflow-x-clip px-5 pb-20 pt-12 sm:px-8 lg:px-12 xl:px-16 lg:pb-24 lg:pt-14">
           <div className="grid w-full items-center gap-12 lg:grid-cols-12 lg:gap-10">
             <div className="enter-rise max-w-2xl min-w-0 lg:col-span-5">
               <h1 className="font-display text-4xl font-extrabold leading-[0.98] tracking-[-0.04em] text-zinc-950 dark:text-[#f5f2ec] sm:text-6xl lg:text-[4.25rem]">
-                See the year you&apos;re building.
+                <span className="block">See the Year,</span>
+                <span className="mt-1 inline-flex items-center gap-2.5 sm:gap-3.5">
+                  <span>You&apos;re Building.</span>
+                  <span
+                    className="inline-flex h-[0.76em] w-[0.76em] shrink-0 items-center justify-center border border-zinc-950/15 bg-zinc-950 text-[#f5f2ec] shadow-sm dark:border-white/20 dark:bg-[#f5f2ec] dark:text-[#141311]"
+                    aria-hidden="true"
+                  >
+                    <Layers className="h-[0.5em] w-[0.5em]" strokeWidth={2.2} />
+                  </span>
+                </span>
               </h1>
 
               <p className="mt-5 max-w-xl text-base leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-lg">
@@ -586,6 +608,11 @@ export default function App() {
                   <span>Share blurred</span>
                 </button>
               </div>
+
+              <BlurredPreviewTeaser
+                board={board}
+                onOpenBlurModal={() => openShareModal('blur')}
+              />
 
               {/* Board style switcher in hero */}
               <div className="enter-rise-delay-1 mt-9">
@@ -667,7 +694,7 @@ export default function App() {
 
             {/* Hero Stage: Laptop display + overlapping phone */}
             <div className="enter-rise-delay-2 relative min-w-0 lg:col-span-7">
-              <div className="relative mx-auto w-full pb-[7%] pr-[8%] sm:pb-[6%] sm:pr-[10%]">
+              <div className="relative mx-auto w-full pb-[9%] pr-[6%] sm:pb-[6%] sm:pr-[10%]">
                 <div className="hero-float-laptop w-full min-w-0">
                   <BoardCanvas
                     board={board}
@@ -677,7 +704,7 @@ export default function App() {
                   />
                 </div>
 
-                <div className="hero-float-phone absolute bottom-0 right-0 z-30 w-[25.5%] min-w-[96px] max-w-[220px]">
+                <div className="hero-float-phone absolute bottom-0 right-0 z-30 w-[26%] min-w-[78px] max-w-[220px]">
                   <BoardCanvas
                     board={board}
                     device="mobile"
@@ -753,11 +780,20 @@ export default function App() {
                   Build once. Switch styles anytime.
                 </h2>
                 <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-                  Autosaved on your device · supports 3 to 30 goals · undo with Ctrl/Cmd+Z
+                  Fresh board every visit · warns before reload · save text pins privately with no login
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap">
+                <button
+                  type="button"
+                  onClick={() => setIsSavedPinsOpen(true)}
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-2.5 py-2 text-xs font-semibold text-zinc-900 transition hover:bg-zinc-950 hover:text-white dark:border-zinc-700 dark:bg-[#1e1c19] dark:text-[#f5f2ec] dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
+                >
+                  <Bookmark className="h-3.5 w-3.5" />
+                  <span>Saved pins{savedPins.length > 0 ? ` (${savedPins.length})` : ''}</span>
+                </button>
+
                 <div className="inline-flex shrink-0 items-center border border-zinc-950/15 bg-white dark:border-zinc-700 dark:bg-[#1e1c19]">
                   {(
                     [
@@ -823,6 +859,34 @@ export default function App() {
             </div>
           </div>
 
+          {/* Subtle returning-user bar when saved browser pins exist on a fresh visit */}
+          {savedPins.length > 0 && !isDirty && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-950/12 bg-[#fafaf8] px-5 py-2.5 text-xs dark:border-zinc-800 dark:bg-[#181614] sm:px-8 lg:px-12 xl:px-16">
+              <span className="inline-flex items-center gap-2 text-zinc-700 dark:text-zinc-300">
+                <Bookmark className="h-3.5 w-3.5 text-zinc-950 dark:text-[#f5f2ec]" />
+                <span>
+                  Welcome back — <strong>{savedPins.length} saved pins</strong> found in this browser (no login needed).
+                </span>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleRestoreAllSavedPins}
+                  className="bg-zinc-950 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-zinc-800 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white"
+                >
+                  Restore all pins
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsSavedPinsOpen(true)}
+                  className="border border-zinc-950/20 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-zinc-800"
+                >
+                  View
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Studio board style bar */}
           <div className="grid grid-cols-2 divide-x divide-y divide-zinc-950/10 border-b border-zinc-950/12 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#1a1816] sm:grid-cols-4 sm:divide-y-0">
             {BOARD_STYLES.map((st) => {
@@ -832,19 +896,14 @@ export default function App() {
                   key={st.id}
                   type="button"
                   onClick={() => setBoardStyle(st.id)}
-                  className={`flex flex-col items-start gap-0.5 px-5 py-3.5 text-left transition ${
+                  className={`flex items-center justify-center px-4 py-4 text-center transition sm:px-5 sm:py-5 ${
                     active
                       ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
                       : 'text-zinc-900 hover:bg-[#fafaf8] dark:text-zinc-200 dark:hover:bg-[#24211e]'
                   }`}
                 >
-                  <span className="font-display text-sm font-extrabold">{st.label}</span>
-                  <span
-                    className={`truncate text-[11px] ${
-                      active ? 'text-zinc-300 dark:text-zinc-600' : 'text-zinc-500 dark:text-zinc-400'
-                    }`}
-                  >
-                    {st.description}
+                  <span className="font-display text-base font-extrabold tracking-tight sm:text-lg">
+                    {st.shortLabel}
                   </span>
                 </button>
               );
@@ -961,13 +1020,13 @@ export default function App() {
               )}
 
               {/* Export Toolbar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#fafaf8] px-5 py-4 dark:bg-[#1a1816] sm:px-8">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-col gap-2.5 bg-[#fafaf8] px-4 py-4 dark:bg-[#1a1816] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-8">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                   <button
                     type="button"
                     onClick={() => handleExportDevice('mobile')}
                     disabled={busyExport !== null}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap bg-zinc-950 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-zinc-800 disabled:opacity-60 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white"
+                    className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap bg-zinc-950 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-zinc-800 disabled:opacity-60 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white sm:px-3.5"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>{busyExport === 'mobile' ? 'Rendering...' : 'Phone HD'}</span>
@@ -976,7 +1035,7 @@ export default function App() {
                     type="button"
                     onClick={() => handleExportDevice('laptop')}
                     disabled={busyExport !== null}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap bg-zinc-950 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-zinc-800 disabled:opacity-60 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white"
+                    className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap bg-zinc-950 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-zinc-800 disabled:opacity-60 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white sm:px-3.5"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>{busyExport === 'laptop' ? 'Rendering...' : 'Laptop HD'}</span>
@@ -984,7 +1043,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => openShareModal('blur')}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950 bg-white px-3.5 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-zinc-950 hover:text-white dark:border-[#f5f2ec] dark:bg-transparent dark:text-[#f5f2ec] dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
+                    className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap border border-zinc-950 bg-white px-3 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-zinc-950 hover:text-white dark:border-[#f5f2ec] dark:bg-transparent dark:text-[#f5f2ec] dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311] sm:px-3.5"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>Share blurred</span>
@@ -993,7 +1052,7 @@ export default function App() {
                     type="button"
                     onClick={handleExportPdf}
                     disabled={busyExport !== null}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:opacity-60 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
+                    className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-3 py-2.5 text-xs font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:opacity-60 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311] sm:px-3.5"
                   >
                     <FileDown className="h-3.5 w-3.5" />
                     <span>{busyExport === 'pdf' ? 'Building...' : 'Print PDF'}</span>
@@ -1002,7 +1061,7 @@ export default function App() {
                     type="button"
                     onClick={() => handleExportSocial('ig_story')}
                     disabled={busyExport !== null}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:opacity-60 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
+                    className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-3 py-2.5 text-xs font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:opacity-60 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311] sm:px-3.5"
                   >
                     <Instagram className="h-3.5 w-3.5" />
                     <span>{busyExport === 'ig_story' ? 'Rendering...' : 'IG Story'}</span>
@@ -1011,7 +1070,7 @@ export default function App() {
                     type="button"
                     onClick={() => handleExportSocial('x_post')}
                     disabled={busyExport !== null}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:opacity-60 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
+                    className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-3 py-2.5 text-xs font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:opacity-60 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311] sm:px-3.5"
                   >
                     <XGlyph className="h-3 w-3" />
                     <span>{busyExport === 'x_post' ? 'Rendering...' : 'X Post'}</span>
@@ -1021,7 +1080,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => openShareModal('x_carousel')}
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
+                  className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap border border-zinc-950/20 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311] sm:w-auto"
                 >
                   <Share2 className="h-3.5 w-3.5" />
                   <span>Carousel &amp; print</span>
@@ -1061,9 +1120,10 @@ export default function App() {
                     type="text"
                     value={board.title}
                     maxLength={32}
-                    onChange={(e) =>
-                      setBoard((prev) => ({ ...prev, title: sanitizeBoardTitle(e.target.value) }))
-                    }
+                    onChange={(e) => {
+                      setIsDirty(true);
+                      setBoard((prev) => ({ ...prev, title: sanitizeBoardTitle(e.target.value) }));
+                    }}
                     placeholder="e.g. LOCK IN"
                     aria-label="Vision board title"
                     className="min-w-0 flex-1 border-b border-zinc-950/25 bg-transparent px-0 py-2 font-display text-lg font-extrabold text-zinc-950 outline-none focus:border-zinc-950 dark:border-zinc-600 dark:text-[#f5f2ec] dark:focus:border-[#f5f2ec]"
@@ -1072,9 +1132,10 @@ export default function App() {
                     type="text"
                     value={board.year}
                     maxLength={8}
-                    onChange={(e) =>
-                      setBoard((prev) => ({ ...prev, year: e.target.value.slice(0, 8) }))
-                    }
+                    onChange={(e) => {
+                      setIsDirty(true);
+                      setBoard((prev) => ({ ...prev, year: e.target.value.slice(0, 8) }));
+                    }}
                     placeholder="2027"
                     aria-label="Vision board year"
                     className="w-20 shrink-0 border-b border-zinc-950/25 bg-transparent px-0 py-2 text-center font-serif text-lg italic text-zinc-950 outline-none focus:border-zinc-950 dark:border-zinc-600 dark:text-[#f5f2ec] dark:focus:border-[#f5f2ec]"
@@ -1118,7 +1179,6 @@ export default function App() {
                   onUpdateGoal={handleUpdateGoal}
                   onDeleteGoal={handleDeleteGoal}
                   onStampReached={(reached) => {
-                    if (reached) playStampSound(soundEnabled);
                     if (reached) showToast('Goal stamped as reached');
                   }}
                 />
@@ -1247,7 +1307,7 @@ export default function App() {
       </footer>
 
       {/* Floating bouncy bottom-center Open studio button — hides cleanly before reaching section 01/02 */}
-      {showFloatingStudioCta && !toast && !isShareOpen && (
+      {showFloatingStudioCta && !toast && !isShareOpen && !isSavedPinsOpen && (
         <a
           href="#studio"
           aria-label="Open studio"
@@ -1257,6 +1317,18 @@ export default function App() {
           <ArrowDown className="h-3.5 w-3.5" />
         </a>
       )}
+
+      <SavedPinsDrawer
+        isOpen={isSavedPinsOpen}
+        savedPins={savedPins}
+        currentGoalCount={board.goals.length}
+        onClose={() => setIsSavedPinsOpen(false)}
+        onSaveCurrentPins={handleSaveCurrentPins}
+        onAddSinglePin={handleAddSavedPin}
+        onRestoreAllPins={handleRestoreAllSavedPins}
+        onRemoveSavedPin={handleRemoveSavedPin}
+        onClearAllSavedPins={handleClearAllSavedPins}
+      />
 
       <ShareModal
         isOpen={isShareOpen}

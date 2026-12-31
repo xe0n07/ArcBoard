@@ -675,6 +675,82 @@ html.dark .glass-nav {
   animation-play-state: paused;
 }
 
+/* ArcBoard top navigation drafting-ruler hover animation */
+.nav-draft-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 4px;
+  transition: color 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-draft-link::before,
+.nav-draft-link::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+
+/* Architectural hairline rule expanding from center */
+.nav-draft-link::after {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: center;
+}
+
+/* Tiny drafting registration crosshair tick above link */
+.nav-draft-link::before {
+  left: 50%;
+  top: -1px;
+  width: 5px;
+  height: 5px;
+  border-left: 1.25px solid currentColor;
+  border-top: 1.25px solid currentColor;
+  transform: translate(-50%, 3px) rotate(45deg) scale(0.6);
+}
+
+.nav-draft-link:hover,
+.nav-draft-link:focus-visible {
+  transform: translateY(-1.5px);
+}
+
+.nav-draft-link:hover::after,
+.nav-draft-link:focus-visible::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.nav-draft-link:hover::before,
+.nav-draft-link:focus-visible::before {
+  opacity: 0.72;
+  transform: translate(-50%, 0) rotate(45deg) scale(1);
+}
+
+/* Seamless breaking-news style Happy New Year 2027 ticker */
+@keyframes newYearTickerScroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.new-year-ticker-track {
+  animation: newYearTickerScroll 34s linear infinite;
+  will-change: transform;
+}
+
+.new-year-ticker-viewport:hover .new-year-ticker-track {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -694,8 +770,13 @@ html.dark .glass-nav {
   .float-open-studio-bounce,
   .enter-rise,
   .enter-rise-delay-1,
-  .enter-rise-delay-2 {
+  .enter-rise-delay-2,
+  .new-year-ticker-track {
     animation: none !important;
+  }
+  .nav-draft-link:hover,
+  .nav-draft-link:focus-visible {
+    transform: none;
   }
   *, *::before, *::after {
     transition-duration: 0.01ms !important;

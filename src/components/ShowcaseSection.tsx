@@ -66,7 +66,7 @@ export function ShowcaseSection({ onUseTemplate }: ShowcaseSectionProps) {
             </p>
           </div>
 
-          <div className="no-scrollbar inline-flex shrink-0 items-center self-start overflow-x-auto border border-zinc-950/15 dark:border-zinc-700 xl:self-auto">
+          <div className="no-scrollbar flex w-full max-w-full shrink-0 items-center overflow-x-auto border border-zinc-950/15 dark:border-zinc-700 sm:inline-flex sm:w-auto xl:self-auto">
             {FILTERS.map((item, idx) => (
               <button
                 key={item.id}

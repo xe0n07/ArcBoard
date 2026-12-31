@@ -170,7 +170,7 @@ export function OnboardingWizard({
             <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-base">
               {step === 1
                 ? 'Seven categories covering money, travel, cars, fitness, career, habits, and people. Add even more inside the studio.'
-                : 'Choose Pinboard, Gallery Frame, Mood Wall, or Scrapbook. You can switch anytime and keep every goal.'}
+                : 'Choose Pinboard, Scrapbook, Mood Wall, or Gallery Frame. You can switch anytime and keep every goal.'}
             </p>
           </div>
 

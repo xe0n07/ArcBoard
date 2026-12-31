@@ -9,8 +9,8 @@ import type {
 } from '../types';
 
 export const PLACEMENT_BOUNDS = {
-  mobile: { minX: 18, maxX: 82, minY: 36, maxY: 86 },
-  laptop: { minX: 12, maxX: 88, minY: 42, maxY: 84 },
+  mobile: { minX: 19, maxX: 81, minY: 11, maxY: 86 },
+  laptop: { minX: 12, maxX: 88, minY: 11, maxY: 84 },
 } as const;
 
 export const SCALE_BOUNDS = { min: 0.55, max: 1.5 } as const;

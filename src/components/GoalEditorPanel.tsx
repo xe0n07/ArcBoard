@@ -1,25 +1,22 @@
 import {
-  Award,
   Briefcase,
   Check,
+  ChevronRight,
   Compass,
   Dumbbell,
-  FileText,
   Flame,
   GraduationCap,
-  Image as ImageIcon,
   Landmark,
   Loader2,
   Plane,
   Plus,
+  Scissors,
   Search,
-  Square,
   Stamp,
-  Ticket,
   Trash2,
   Upload,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BUCKET_OPTIONS,
   CARD_STYLES,
@@ -35,7 +32,16 @@ import type {
   NoteTint,
   PinColor,
 } from '../types';
-import { createGoalItem, formatDaysLeftLabel, validateGoalInput } from '../utils/boardLogic';
+import {
+  createGoalItem,
+  formatBadgeDate,
+  formatDayMonthUpper,
+  formatDaysLeftLabel,
+  formatShortMonthYear,
+  generateAirportCode,
+  validateGoalInput,
+} from '../utils/boardLogic';
+import { generateCutoutStickerDataUrl, getCachedCutoutDataUrl } from '../utils/cutout';
 import { searchPinPhoto } from '../utils/imageSearch';
 
 interface GoalEditorPanelProps {
@@ -59,20 +65,435 @@ function BucketIcon({ bucket, className = 'h-3.5 w-3.5' }: { bucket: GoalBucket;
   return <Flame className={className} strokeWidth={1.8} />;
 }
 
-function StyleIcon({ style, className = 'h-3.5 w-3.5' }: { style: CardStyleId; className?: string }) {
-  if (style === 'polaroid') return <ImageIcon className={className} strokeWidth={1.8} />;
-  if (style === 'poster') return <Square className={className} strokeWidth={1.8} />;
-  if (style === 'boarding') return <Plane className={className} strokeWidth={1.8} />;
-  if (style === 'bib') return <Ticket className={className} strokeWidth={1.8} />;
-  if (style === 'plaque') return <Award className={className} strokeWidth={1.8} />;
-  return <FileText className={className} strokeWidth={1.8} />;
-}
-
 const TILE_KIND_OPTIONS: Array<{ id: GoalTileKind; label: string }> = [
   { id: 'photo', label: 'Photo' },
   { id: 'quote', label: 'Quote' },
   { id: 'word', label: 'Word' },
 ];
+
+/**
+ * Live mini-preview matching the user's attached reference picker so users
+ * can see how each card style (Cut-out, Polaroid, Poster, Pass, Race, Plaque, Note)
+ * actually looks with their own goal title and image before picking it.
+ */
+function CardStyleThumbnail({
+  styleId,
+  goal,
+  cutoutPreviewUrl,
+}: {
+  styleId: CardStyleId;
+  goal: GoalItem;
+  cutoutPreviewUrl?: string;
+}) {
+  const shortTitle = (goal.title || 'Goal').slice(0, 10);
+  const { day, month } = formatDayMonthUpper(goal.date);
+  const code = generateAirportCode(goal.title || 'Goal');
+  const noteTint = NOTE_TINTS[goal.noteTint] || NOTE_TINTS.cream;
+  const img = goal.imageUrl;
+
+  if (styleId === 'cutout') {
+    return (
+      <div className="relative flex h-[54px] w-[62px] items-center justify-center">
+        {cutoutPreviewUrl ? (
+          <img
+            src={cutoutPreviewUrl}
+            alt=""
+            className="max-h-[46px] max-w-[54px] object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.28)]"
+          />
+        ) : img ? (
+          <div className="h-[44px] w-[42px] overflow-hidden rounded-[10px] border-[3px] border-white bg-white shadow-sm">
+            <img src={img} alt="" className="h-full w-full rounded-[7px] object-cover" />
+          </div>
+        ) : (
+          <div className="flex h-[38px] w-[48px] items-center justify-center rounded-[10px] border-[3px] border-white bg-[#f1ede4] text-[8px] font-bold text-zinc-900 shadow-sm">
+            {shortTitle.slice(0, 5)}
+          </div>
+        )}
+        <span className="absolute bottom-0.5 rounded-[3px] border border-white bg-zinc-950 px-1 py-[1px] font-display text-[6px] font-extrabold uppercase leading-none text-white">
+          {shortTitle.slice(0, 8)}
+        </span>
+      </div>
+    );
+  }
+
+  if (styleId === 'polaroid') {
+    return (
+      <div className="flex h-[54px] w-[42px] flex-col rounded-[2px] bg-[#fbfaf6] p-[3px] pb-[4px] text-zinc-900 shadow-sm">
+        <div className="h-[34px] w-full overflow-hidden bg-zinc-200">
+          {img && <img src={img} alt="" className="h-full w-full object-cover" />}
+        </div>
+        <span
+          className="mt-[2px] truncate text-center text-[7px] font-bold leading-none"
+          style={{ fontFamily: 'var(--font-hand)' }}
+        >
+          {shortTitle}
+        </span>
+      </div>
+    );
+  }
+
+  if (styleId === 'poster') {
+    return (
+      <div className="relative h-[54px] w-[44px] overflow-hidden rounded-[2px] bg-zinc-900 shadow-sm">
+        {img && <img src={img} alt="" className="h-full w-full object-cover" />}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 p-[3px] text-left">
+          <div className="truncate font-display text-[6px] font-bold leading-none text-white">
+            {shortTitle}
+          </div>
+          <div className="mt-[1px] font-mono text-[4.5px] uppercase text-zinc-300">
+            {formatShortMonthYear(goal.date)}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (styleId === 'boarding') {
+    return (
+      <div className="w-[64px] overflow-hidden rounded-[3px] bg-[#fbfaf6] text-zinc-900 shadow-sm">
+        <div className="flex items-center justify-between bg-zinc-900 px-1 py-[2px] font-mono text-[4.5px] font-bold text-zinc-100">
+          <span>PASS</span>
+          <span className="text-amber-300">{code}</span>
+        </div>
+        <div className="flex items-center gap-1 p-1">
+          {img && <img src={img} alt="" className="h-5 w-5 shrink-0 rounded-[1.5px] object-cover" />}
+          <div className="min-w-0 text-left">
+            <div className="truncate font-display text-[5.5px] font-extrabold uppercase leading-tight">
+              {shortTitle}
+            </div>
+            <div className="truncate font-mono text-[4px] text-zinc-500">
+              {formatBadgeDate(goal.date).slice(0, 6)}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (styleId === 'bib') {
+    return (
+      <div className="w-[50px] overflow-hidden rounded-[3px] bg-[#fbfaf6] text-zinc-900 shadow-sm">
+        <div className="relative h-[16px] overflow-hidden bg-zinc-900">
+          {img && <img src={img} alt="" className="h-full w-full object-cover opacity-70" />}
+          <div className="absolute inset-x-0 bottom-[2px] truncate px-1 text-center font-display text-[5px] font-extrabold uppercase text-white">
+            {shortTitle}
+          </div>
+        </div>
+        <div className="py-1 text-center font-display text-[9px] font-extrabold leading-none tabular-nums">
+          {day} {month}
+        </div>
+      </div>
+    );
+  }
+
+  if (styleId === 'plaque') {
+    return (
+      <div className="w-[60px] rounded-[3px] bg-[#f2efe6] p-[3px] text-zinc-900 shadow-sm">
+        <div className="rounded-[2px] border border-zinc-900/20 px-1.5 py-1 text-left">
+          <div className="truncate font-mono text-[4.5px] font-semibold uppercase text-zinc-500">
+            {shortTitle}
+          </div>
+          <div className="mt-0.5 truncate font-display text-[9px] font-extrabold leading-none tabular-nums">
+            {goal.metric || formatShortMonthYear(goal.date)}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Note card
+  return (
+    <div
+      className="flex h-[50px] w-[46px] flex-col items-center justify-center rounded-[2px] px-1 text-center shadow-sm"
+      style={{ backgroundColor: noteTint.bg, color: noteTint.ink }}
+    >
+      <span
+        className="line-clamp-2 text-[9px] font-bold leading-none"
+        style={{ fontFamily: 'var(--font-hand)' }}
+      >
+        {shortTitle}
+      </span>
+      <span className="mt-1 h-px w-5" style={{ backgroundColor: noteTint.rule }} />
+    </div>
+  );
+}
+
+function SelectedCardInspector({
+  goal,
+  isFetching,
+  note,
+  onUpdate,
+  onRunAutoPhoto,
+}: {
+  goal: GoalItem;
+  isFetching: boolean;
+  note?: string;
+  onUpdate: (patch: Partial<GoalItem>) => void;
+  onRunAutoPhoto: () => void;
+}) {
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const [cutoutPreview, setCutoutPreview] = useState<string | undefined>(() =>
+    goal.imageUrl ? getCachedCutoutDataUrl(goal.imageUrl) : undefined
+  );
+  const [cuttingOut, setCuttingOut] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!goal.imageUrl) {
+      setCutoutPreview(undefined);
+      return;
+    }
+    const cached = getCachedCutoutDataUrl(goal.imageUrl);
+    if (cached) {
+      setCutoutPreview(cached);
+      return;
+    }
+    void generateCutoutStickerDataUrl(goal.imageUrl).then((url) => {
+      if (active && url) setCutoutPreview(url);
+    });
+    return () => {
+      active = false;
+    };
+  }, [goal.imageUrl]);
+
+  const handleCutoutToggle = async (mode: 'cutout' | 'full') => {
+    onUpdate({
+      cutoutMode: mode,
+      ...(mode === 'cutout' && goal.style !== 'cutout' && goal.style !== 'polaroid' && goal.style !== 'poster' && goal.style !== 'boarding' && goal.style !== 'bib'
+        ? { style: 'cutout' }
+        : {}),
+    });
+    if (mode === 'cutout' && goal.imageUrl && !getCachedCutoutDataUrl(goal.imageUrl)) {
+      setCuttingOut(true);
+      const url = await generateCutoutStickerDataUrl(goal.imageUrl);
+      if (url) setCutoutPreview(url);
+      setCuttingOut(false);
+    }
+  };
+
+  const scrollStylesRight = () => {
+    if (!scrollerRef.current) return;
+    scrollerRef.current.scrollBy({ left: 160, behavior: 'smooth' });
+  };
+
+  const cutoutActive = goal.style === 'cutout' || goal.cutoutMode === 'cutout';
+
+  return (
+    <div
+      className="mt-3 space-y-3 border-t border-zinc-950/10 pt-3 dark:border-zinc-800"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {/* Tile kind switcher for Gallery Frame, Mood Wall & Scrapbook */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          Card look
+        </span>
+        <div className="inline-flex border border-zinc-950/15 dark:border-zinc-700">
+          {TILE_KIND_OPTIONS.map((opt, idx) => {
+            const active = (goal.tileKind || (goal.imageUrl ? 'photo' : 'quote')) === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onUpdate({ tileKind: opt.id })}
+                className={`px-2.5 py-1 text-[10px] font-semibold transition ${
+                  idx !== 0 ? 'border-l border-zinc-950/12 dark:border-zinc-700' : ''
+                } ${
+                  active
+                    ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
+                    : 'bg-white text-zinc-700 hover:bg-zinc-100 dark:bg-[#141311] dark:text-zinc-300 dark:hover:bg-zinc-800'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Horizontal visual card-style thumbnail picker (Cut-out, Polaroid, Poster, Pass, Race bib, Plaque, Note) */}
+      <div className="relative">
+        <div
+          ref={scrollerRef}
+          className="no-scrollbar flex items-stretch gap-2 overflow-x-auto pb-1 pr-9"
+          role="listbox"
+          aria-label="Card styles"
+        >
+          {CARD_STYLES.map((style) => {
+            const active = goal.style === style.id;
+            return (
+              <button
+                key={style.id}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onClick={() => {
+                  onUpdate({
+                    style: style.id,
+                    ...(style.id === 'cutout' ? { cutoutMode: 'cutout' } : {}),
+                  });
+                }}
+                className={`flex w-[78px] shrink-0 flex-col items-center justify-between gap-1.5 rounded-[10px] border px-1.5 py-2 transition ${
+                  active
+                    ? 'border-zinc-950 bg-zinc-950/5 shadow-sm ring-1 ring-zinc-950 dark:border-[#f5f2ec] dark:bg-white/10 dark:ring-[#f5f2ec]'
+                    : 'border-zinc-950/10 bg-[#f6f5f2] hover:border-zinc-950/35 dark:border-zinc-700/80 dark:bg-[#141311] dark:hover:border-zinc-400'
+                }`}
+              >
+                <CardStyleThumbnail
+                  styleId={style.id}
+                  goal={goal}
+                  cutoutPreviewUrl={cutoutPreview}
+                />
+                <span
+                  className={`truncate text-[10px] font-semibold leading-none ${
+                    active ? 'text-zinc-950 dark:text-[#f5f2ec]' : 'text-zinc-600 dark:text-zinc-400'
+                  }`}
+                >
+                  {style.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={scrollStylesRight}
+          aria-label="Scroll more card styles"
+          className="absolute right-0 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-zinc-950/15 bg-white text-zinc-800 shadow-md transition hover:scale-105 hover:border-zinc-950 dark:border-zinc-600 dark:bg-[#24211e] dark:text-[#f5f2ec]"
+        >
+          <ChevronRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      {/* Cut out / Full photo toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex rounded-full border border-zinc-950/15 bg-zinc-100 p-0.5 dark:border-zinc-700 dark:bg-[#141311]">
+          <button
+            type="button"
+            disabled={!goal.imageUrl}
+            onClick={() => void handleCutoutToggle('cutout')}
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition disabled:opacity-45 ${
+              cutoutActive
+                ? 'bg-white text-zinc-950 shadow-sm dark:bg-[#f5f2ec] dark:text-[#141311]'
+                : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'
+            }`}
+          >
+            {cuttingOut ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <Scissors className="h-3 w-3" />
+            )}
+            <span>Cut out</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCutoutToggle('full')}
+            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+              !cutoutActive
+                ? 'bg-white text-zinc-950 shadow-sm dark:bg-[#f5f2ec] dark:text-[#141311]'
+                : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'
+            }`}
+          >
+            Full photo
+          </button>
+        </div>
+
+        <button
+          type="button"
+          disabled={isFetching}
+          onClick={onRunAutoPhoto}
+          className="inline-flex items-center gap-1.5 border border-zinc-950/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-800 transition hover:bg-zinc-950 hover:text-white disabled:opacity-50 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
+        >
+          {isFetching ? (
+            <Loader2 className="h-3 w-3 animate-spin" />
+          ) : (
+            <Search className="h-3 w-3" />
+          )}
+          <span>{isFetching ? 'Searching...' : 'Auto photo'}</span>
+        </button>
+      </div>
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        <input
+          type="text"
+          value={goal.subtitle || ''}
+          maxLength={44}
+          placeholder="Short note"
+          aria-label={`Short note for ${goal.title}`}
+          onChange={(e) => onUpdate({ subtitle: e.target.value })}
+          className="min-w-0 border border-zinc-950/15 bg-white px-3 py-1.5 text-xs text-zinc-950 outline-none focus:border-zinc-950 dark:border-zinc-700 dark:bg-[#141311] dark:text-[#f5f2ec]"
+        />
+        <input
+          type="text"
+          value={goal.metric || ''}
+          maxLength={20}
+          placeholder="Metric (e.g. $50k)"
+          aria-label={`Metric for ${goal.title}`}
+          onChange={(e) => onUpdate({ metric: e.target.value })}
+          className="min-w-0 border border-zinc-950/15 bg-white px-3 py-1.5 text-xs text-zinc-950 outline-none focus:border-zinc-950 dark:border-zinc-700 dark:bg-[#141311] dark:text-[#f5f2ec]"
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            Pin
+          </span>
+          <div className="flex items-center gap-1.5">
+            {(Object.keys(PIN_COLORS) as PinColor[]).map((color) => {
+              const sw = PIN_COLORS[color];
+              const active = goal.pinColor === color;
+              return (
+                <button
+                  key={color}
+                  type="button"
+                  onClick={() => onUpdate({ pinColor: color })}
+                  aria-label={`Pin color ${sw.label}`}
+                  className={`h-4 w-4 rounded-full transition ${
+                    active
+                      ? 'ring-2 ring-zinc-950 ring-offset-2 dark:ring-[#f5f2ec] dark:ring-offset-[#24211e]'
+                      : 'opacity-85 hover:opacity-100'
+                  }`}
+                  style={{ background: sw.gradient }}
+                />
+              );
+            })}
+          </div>
+        </div>
+
+        {goal.style === 'note' && (
+          <div className="flex items-center gap-1.5">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Paper
+            </span>
+            {(Object.keys(NOTE_TINTS) as NoteTint[]).map((tint) => {
+              const sw = NOTE_TINTS[tint];
+              const active = goal.noteTint === tint;
+              return (
+                <button
+                  key={tint}
+                  type="button"
+                  onClick={() => onUpdate({ noteTint: tint })}
+                  aria-label={`Paper ${sw.label}`}
+                  className={`h-4 w-4 border border-zinc-950/20 transition ${
+                    active ? 'ring-2 ring-zinc-950 ring-offset-1 dark:ring-[#f5f2ec]' : 'opacity-85 hover:opacity-100'
+                  }`}
+                  style={{ backgroundColor: sw.bg }}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {note && (
+        <p className="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">{note}</p>
+      )}
+    </div>
+  );
+}
 
 export function GoalEditorPanel({
   goals,
@@ -101,11 +522,11 @@ export function GoalEditorPanel({
   const reachedCount = goals.filter((g) => g.reached).length;
   const atLimit = goals.length >= MAX_GOALS;
 
-  const runBrowserImageSearch = async (goalId: string, title: string) => {
+  const runBrowserImageSearch = async (goalId: string, title: string, style?: CardStyleId) => {
     setFetchingIds((prev) => ({ ...prev, [goalId]: true }));
     setFetchNotes((prev) => ({ ...prev, [goalId]: '' }));
     try {
-      const result = await searchPinPhoto(title);
+      const result = await searchPinPhoto(title, style);
       if (result) {
         onUpdateGoal(goalId, {
           imageUrl: result.objectUrl,
@@ -160,7 +581,7 @@ export function GoalEditorPanel({
     onAddGoal(created);
     onSelectGoal(created.id);
     if (newTileKind === 'photo') {
-      void runBrowserImageSearch(created.id, created.title);
+      void runBrowserImageSearch(created.id, created.title, created.style);
     }
     setNewTitle('');
     setNewMetric('');
@@ -285,7 +706,7 @@ export function GoalEditorPanel({
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div>
               <label
                 htmlFor="new-goal-bucket"
@@ -326,7 +747,7 @@ export function GoalEditorPanel({
                 ))}
               </select>
             </div>
-            <div>
+            <div className="col-span-2 sm:col-span-1">
               <label
                 htmlFor="new-goal-style"
                 className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
@@ -416,7 +837,7 @@ export function GoalEditorPanel({
               onAddGoal(created);
               onSelectGoal(created.id);
               if (!idea.imageUrl) {
-                void runBrowserImageSearch(created.id, created.title);
+                void runBrowserImageSearch(created.id, created.title, created.style);
               }
             }}
             className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border border-zinc-950/15 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-800 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:opacity-40 dark:border-zinc-700 dark:bg-[#1f1d1a] dark:text-zinc-200 dark:hover:border-[#f5f2ec] dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
@@ -443,7 +864,7 @@ export function GoalEditorPanel({
                   : 'cursor-pointer bg-white hover:bg-[#fafaf8] dark:bg-[#1a1816] dark:hover:bg-[#201e1b]'
               }`}
             >
-              <div className="flex items-start justify-between gap-2.5">
+              <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
                   <label
                     className="relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden border border-zinc-950/15 bg-zinc-100 dark:border-zinc-700 dark:bg-[#2a2723]"
@@ -472,12 +893,12 @@ export function GoalEditorPanel({
                       aria-label={`Goal title for ${goal.title}`}
                       onClick={(e) => e.stopPropagation()}
                       onChange={(e) => onUpdateGoal(goal.id, { title: e.target.value })}
-                      className="w-full bg-transparent font-display text-sm font-bold text-zinc-950 outline-none focus:underline dark:text-[#f5f2ec]"
+                      className="w-full min-w-0 bg-transparent font-display text-sm font-bold text-zinc-950 outline-none focus:underline dark:text-[#f5f2ec]"
                     />
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                       <label
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center border border-zinc-950/12 bg-white px-2 py-0.5 font-mono text-[11px] text-zinc-800 transition hover:border-zinc-950/35 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200"
+                        className="inline-flex max-w-full items-center border border-zinc-950/12 bg-white px-2 py-0.5 font-mono text-[11px] text-zinc-800 transition hover:border-zinc-950/35 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200"
                         title="Pick target date"
                       >
                         <input
@@ -485,7 +906,7 @@ export function GoalEditorPanel({
                           value={goal.date}
                           aria-label={`Target date for ${goal.title}`}
                           onChange={(e) => onUpdateGoal(goal.id, { date: e.target.value })}
-                          className="bg-transparent font-mono text-[11px] tabular-nums outline-none"
+                          className="max-w-[118px] bg-transparent font-mono text-[11px] tabular-nums outline-none"
                         />
                       </label>
                       <span className="font-mono text-[10px] font-medium tabular-nums text-zinc-500 dark:text-zinc-400">
@@ -534,151 +955,13 @@ export function GoalEditorPanel({
               </div>
 
               {isSelected && (
-                <div
-                  className="mt-3 space-y-3 border-t border-zinc-950/10 pt-3 dark:border-zinc-800"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {/* Tile kind switcher for Gallery Frame, Mood Wall & Scrapbook */}
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                      Tile mode
-                    </span>
-                    <div className="inline-flex border border-zinc-950/15 dark:border-zinc-700">
-                      {TILE_KIND_OPTIONS.map((opt, idx) => {
-                        const active = (goal.tileKind || (goal.imageUrl ? 'photo' : 'quote')) === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => onUpdateGoal(goal.id, { tileKind: opt.id })}
-                            className={`px-2.5 py-1 text-[10px] font-semibold transition ${
-                              idx !== 0 ? 'border-l border-zinc-950/12 dark:border-zinc-700' : ''
-                            } ${
-                              active
-                                ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
-                                : 'bg-white text-zinc-700 hover:bg-zinc-100 dark:bg-[#141311] dark:text-zinc-300 dark:hover:bg-zinc-800'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Pinboard card styles */}
-                  <div className="grid grid-cols-3 gap-1 sm:grid-cols-6">
-                    {CARD_STYLES.map((style) => {
-                      const active = goal.style === style.id;
-                      return (
-                        <button
-                          key={style.id}
-                          type="button"
-                          onClick={() => onUpdateGoal(goal.id, { style: style.id })}
-                          className={`flex flex-col items-center justify-center gap-1 border px-1.5 py-2 text-[10px] font-medium transition ${
-                            active
-                              ? 'border-zinc-950 bg-zinc-950 text-white dark:border-[#f5f2ec] dark:bg-[#f5f2ec] dark:text-[#141311]'
-                              : 'border-zinc-950/12 bg-white text-zinc-700 hover:border-zinc-950/40 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-300 dark:hover:border-zinc-400'
-                          }`}
-                        >
-                          <StyleIcon style={style.id} className="h-3.5 w-3.5" />
-                          <span className="truncate">{style.label.split(' ')[0]}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <input
-                      type="text"
-                      value={goal.subtitle || ''}
-                      maxLength={44}
-                      placeholder="Short note"
-                      aria-label={`Short note for ${goal.title}`}
-                      onChange={(e) => onUpdateGoal(goal.id, { subtitle: e.target.value })}
-                      className="border border-zinc-950/15 bg-white px-3 py-1.5 text-xs text-zinc-950 outline-none focus:border-zinc-950 dark:border-zinc-700 dark:bg-[#141311] dark:text-[#f5f2ec]"
-                    />
-                    <input
-                      type="text"
-                      value={goal.metric || ''}
-                      maxLength={20}
-                      placeholder="Metric (e.g. $50k)"
-                      aria-label={`Metric for ${goal.title}`}
-                      onChange={(e) => onUpdateGoal(goal.id, { metric: e.target.value })}
-                      className="border border-zinc-950/15 bg-white px-3 py-1.5 text-xs text-zinc-950 outline-none focus:border-zinc-950 dark:border-zinc-700 dark:bg-[#141311] dark:text-[#f5f2ec]"
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      disabled={isFetching}
-                      onClick={() => void runBrowserImageSearch(goal.id, goal.title)}
-                      className="inline-flex items-center gap-1.5 border border-zinc-950/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-800 transition hover:bg-zinc-950 hover:text-white disabled:opacity-50 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
-                    >
-                      {isFetching ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <Search className="h-3 w-3" />
-                      )}
-                      <span>{isFetching ? 'Searching...' : 'Auto photo'}</span>
-                    </button>
-
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        Pin
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        {(Object.keys(PIN_COLORS) as PinColor[]).map((color) => {
-                          const sw = PIN_COLORS[color];
-                          const active = goal.pinColor === color;
-                          return (
-                            <button
-                              key={color}
-                              type="button"
-                              onClick={() => onUpdateGoal(goal.id, { pinColor: color })}
-                              aria-label={`Pin color ${sw.label}`}
-                              className={`h-4 w-4 rounded-full transition ${
-                                active
-                                  ? 'ring-2 ring-zinc-950 ring-offset-2 dark:ring-[#f5f2ec] dark:ring-offset-[#24211e]'
-                                  : 'opacity-85 hover:opacity-100'
-                              }`}
-                              style={{ background: sw.gradient }}
-                            />
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {goal.style === 'note' && (
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                          Paper
-                        </span>
-                        {(Object.keys(NOTE_TINTS) as NoteTint[]).map((tint) => {
-                          const sw = NOTE_TINTS[tint];
-                          const active = goal.noteTint === tint;
-                          return (
-                            <button
-                              key={tint}
-                              type="button"
-                              onClick={() => onUpdateGoal(goal.id, { noteTint: tint })}
-                              aria-label={`Paper ${sw.label}`}
-                              className={`h-4 w-4 border border-zinc-950/20 transition ${
-                                active ? 'ring-2 ring-zinc-950 ring-offset-1 dark:ring-[#f5f2ec]' : 'opacity-85 hover:opacity-100'
-                              }`}
-                              style={{ backgroundColor: sw.bg }}
-                            />
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {note && (
-                    <p className="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">{note}</p>
-                  )}
-                </div>
+                <SelectedCardInspector
+                  goal={goal}
+                  isFetching={isFetching}
+                  note={note}
+                  onUpdate={(patch) => onUpdateGoal(goal.id, patch)}
+                  onRunAutoPhoto={() => void runBrowserImageSearch(goal.id, goal.title, goal.style)}
+                />
               )}
             </div>
           );

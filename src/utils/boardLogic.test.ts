@@ -31,18 +31,18 @@ test('clampPlacement constrains mobile and laptop bounds safely', () => {
     { x: -10, y: 120, rotation: 50, scale: 3.5, zIndex: 0 },
     'mobile'
   );
-  assert.equal(mobile.x, 18);
+  assert.equal(mobile.x, 19);
   assert.equal(mobile.y, 86);
   assert.equal(mobile.rotation, 16);
   assert.equal(mobile.scale, 1.5);
   assert.equal(mobile.zIndex, 1);
 
   const laptop = clampPlacement(
-    { x: 99, y: 10, rotation: -30, scale: 0.2, zIndex: 4 },
+    { x: 99, y: 2, rotation: -30, scale: 0.2, zIndex: 4 },
     'laptop'
   );
   assert.equal(laptop.x, 88);
-  assert.equal(laptop.y, 42);
+  assert.equal(laptop.y, 11);
   assert.equal(laptop.rotation, -16);
   assert.equal(laptop.scale, 0.55);
   assert.equal(laptop.zIndex, 4);

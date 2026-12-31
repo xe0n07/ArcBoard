@@ -55,6 +55,7 @@ export function BoardCanvas({
   className = '',
 }: BoardCanvasProps) {
   const surfaceRef = useRef<HTMLDivElement>(null);
+  const didDragRef = useRef(false);
   const [containerWidth, setContainerWidth] = useState(device === 'mobile' ? 292 : 640);
   const [dragState, setDragState] = useState<{
     goalId: string;
@@ -111,8 +112,13 @@ export function BoardCanvas({
     if (!dragState || !onUpdatePlacement) return;
     const goal = board.goals.find((g) => g.id === dragState.goalId);
     if (!goal) return;
-    const dxPct = ((e.clientX - dragState.startClientX) / dragState.rectWidth) * 100;
-    const dyPct = ((e.clientY - dragState.startClientY) / dragState.rectHeight) * 100;
+    const dxPx = e.clientX - dragState.startClientX;
+    const dyPx = e.clientY - dragState.startClientY;
+    if (Math.abs(dxPx) > 3 || Math.abs(dyPx) > 3) {
+      didDragRef.current = true;
+    }
+    const dxPct = (dxPx / dragState.rectWidth) * 100;
+    const dyPct = (dyPx / dragState.rectHeight) * 100;
     const next = clampPlacement(
       {
         ...goal[device],
@@ -126,6 +132,11 @@ export function BoardCanvas({
 
   const handlePointerUp = () => {
     setDragState(null);
+    if (didDragRef.current) {
+      window.setTimeout(() => {
+        didDragRef.current = false;
+      }, 60);
+    }
   };
 
   const nudgeSelected = (delta: Partial<ItemPlacement>) => {
@@ -621,7 +632,10 @@ export function BoardCanvas({
     <div
       ref={surfaceRef}
       data-testid={`board-surface-${device}`}
-      onClick={() => interactive && onSelectGoal?.(null)}
+      onClick={() => {
+        if (!interactive || didDragRef.current) return;
+        onSelectGoal?.(null);
+      }}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       style={{
@@ -644,6 +658,21 @@ export function BoardCanvas({
       {/* Subtle overhead ambient depth */}
       {boardStyle === 'pinboard' && (
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.12),transparent_62%),radial-gradient(ellipse_at_center,transparent_52%,rgba(0,0,0,0.18)_100%)]" />
+      )}
+
+      {/* Safe export padding guide visible only while dragging */}
+      {boardStyle === 'pinboard' && dragState && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute z-30 border border-dashed"
+          style={{
+            left: isLaptop ? '5%' : '6%',
+            right: isLaptop ? '5%' : '6%',
+            top: isLaptop ? '5%' : '4.5%',
+            bottom: isLaptop ? '6%' : '5.5%',
+            borderColor: theme.isDark ? 'rgba(255,255,255,0.34)' : 'rgba(24,24,27,0.28)',
+          }}
+        />
       )}
 
       {/* iPhone Lock Screen chrome */}

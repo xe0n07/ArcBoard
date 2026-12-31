@@ -15,6 +15,7 @@ import {
   getMoodTilePalette,
   resolveTileKind,
 } from './collageLayout';
+import { generateCutoutStickerDataUrl } from './cutout';
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -375,6 +376,91 @@ function drawGoalCard(
 
   let pinY = -unit * 0.44;
 
+  if (goal.style === 'cutout') {
+    const maxW = unit * 1.06;
+    const maxH = unit * 1.06;
+    if (img) {
+      const ratio = img.width / Math.max(1, img.height);
+      let dw = maxW;
+      let dh = maxW / ratio;
+      if (dh > maxH) {
+        dh = maxH;
+        dw = maxH * ratio;
+      }
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.30)';
+      ctx.shadowBlur = unit * 0.14;
+      ctx.shadowOffsetY = unit * 0.06;
+      if (img.src.startsWith('data:image/png')) {
+        ctx.drawImage(img, -dw / 2, -dh / 2 - unit * 0.05, dw, dh);
+      } else {
+        const bw = unit * 0.92;
+        const bh = unit * 0.88;
+        const pad = unit * 0.05;
+        drawRoundedRect(ctx, -bw / 2 - pad, -bh / 2 - pad - unit * 0.05, bw + pad * 2, bh + pad * 2, unit * 0.16);
+        ctx.fillStyle = '#fcfbf8';
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.save();
+        drawRoundedRect(ctx, -bw / 2, -bh / 2 - unit * 0.05, bw, bh, unit * 0.12);
+        ctx.clip();
+        drawImageCover(ctx, img, -bw / 2, -bh / 2 - unit * 0.05, bw, bh);
+        ctx.restore();
+      }
+      ctx.shadowColor = 'transparent';
+    } else {
+      const w = unit * 0.9;
+      const h = unit * 0.72;
+      drawRoundedRect(ctx, -w / 2, -h / 2 - unit * 0.05, w, h, unit * 0.14);
+      ctx.fillStyle = '#fcfbf8';
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#18181b';
+      ctx.font = `800 ${Math.round(unit * 0.11)}px "Bricolage Grotesque", sans-serif`;
+      ctx.fillText(goal.title.slice(0, 14), 0, -unit * 0.05);
+    }
+
+    // Die-cut label pill at bottom of sticker
+    const labelText = goal.title.toUpperCase().slice(0, 16);
+    const dateText = formatShortMonthYear(goal.date).toUpperCase();
+    ctx.font = `800 ${Math.round(unit * 0.082)}px "Bricolage Grotesque", sans-serif`;
+    const lw = Math.min(unit * 1.08, Math.max(unit * 0.56, ctx.measureText(labelText).width + unit * 0.2));
+    const lh = unit * 0.22;
+    const ly = unit * 0.36;
+
+    ctx.shadowColor = 'rgba(0,0,0,0.22)';
+    ctx.shadowBlur = unit * 0.06;
+    drawRoundedRect(ctx, -lw / 2, ly - lh / 2, lw, lh, unit * 0.045);
+    ctx.fillStyle = '#fcfbf8';
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    drawRoundedRect(
+      ctx,
+      -lw / 2 + unit * 0.022,
+      ly - lh / 2 + unit * 0.022,
+      lw - unit * 0.044,
+      lh - unit * 0.044,
+      unit * 0.03
+    );
+    ctx.fillStyle = '#111113';
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(labelText, 0, ly - unit * 0.028, lw - unit * 0.12);
+    ctx.fillStyle = '#d4d4d8';
+    ctx.font = `600 ${Math.round(unit * 0.044)}px "JetBrains Mono", monospace`;
+    ctx.fillText(dateText, 0, ly + unit * 0.052, lw - unit * 0.12);
+
+    if (goal.reached) {
+      drawReachedStamp(ctx, unit * 0.3, -unit * 0.38, Math.max(10, unit * 0.068));
+    }
+    ctx.restore();
+    return;
+  }
+
   if (goal.style === 'boarding') {
     const w = unit * 1.16;
     const h = unit * 0.62;
@@ -407,13 +493,14 @@ function drawGoalCard(
     }
 
     const tx = img ? -w / 2 + unit * 0.42 : -w / 2 + unit * 0.07;
+    const maxTextW = w / 2 - unit * 0.065 - tx;
     ctx.textAlign = 'left';
     ctx.fillStyle = '#111113';
-    ctx.font = `800 ${Math.round(unit * 0.11)}px "Bricolage Grotesque", sans-serif`;
-    ctx.fillText(goal.title.toUpperCase().slice(0, 12), tx, -h / 2 + unit * 0.33);
+    ctx.font = `800 ${Math.round(unit * (goal.title.length > 10 ? 0.092 : 0.105))}px "Bricolage Grotesque", sans-serif`;
+    ctx.fillText(goal.title.toUpperCase().slice(0, 14), tx, -h / 2 + unit * 0.33, maxTextW);
     ctx.fillStyle = '#52525b';
     ctx.font = `600 ${Math.round(unit * 0.052)}px "JetBrains Mono", monospace`;
-    ctx.fillText(formatBadgeDate(goal.date), tx, -h / 2 + unit * 0.44);
+    ctx.fillText(formatBadgeDate(goal.date), tx, -h / 2 + unit * 0.44, maxTextW);
   } else if (goal.style === 'poster' && img) {
     const w = unit * 0.94;
     const h = unit * 1.02;
@@ -1029,6 +1116,24 @@ export async function renderBoardCanvas(
   );
   const imgMap = new Map<string, HTMLImageElement | null>(loadedEntries);
 
+  const cutoutUrls = Array.from(
+    new Set(
+      board.goals
+        .filter((g) => (g.style === 'cutout' || g.cutoutMode === 'cutout') && Boolean(g.imageUrl))
+        .map((g) => g.imageUrl as string)
+    )
+  );
+  const cutoutMap = new Map<string, HTMLImageElement | null>();
+  await Promise.all(
+    cutoutUrls.map(async (url) => {
+      const dataUrl = await generateCutoutStickerDataUrl(url);
+      if (dataUrl) {
+        const stickerImg = await loadImage(dataUrl);
+        if (stickerImg) cutoutMap.set(url, stickerImg);
+      }
+    })
+  );
+
   const boardStyle = board.boardStyle || 'pinboard';
   if (boardStyle === 'gallery_frame') {
     drawGalleryFrameBoard(ctx, board, imgMap, width, height, device);
@@ -1057,10 +1162,14 @@ export async function renderBoardCanvas(
     const pos = goal[device];
     const safeX = Math.min(bounds.maxX, Math.max(bounds.minX, pos.x));
     const safeY = Math.min(bounds.maxY, Math.max(bounds.minY, pos.y));
+    const wantsCutout = goal.style === 'cutout' || goal.cutoutMode === 'cutout';
+    const cardImg = goal.imageUrl
+      ? (wantsCutout ? cutoutMap.get(goal.imageUrl) : null) || imgMap.get(goal.imageUrl) || null
+      : null;
     drawGoalCard(
       ctx,
       goal,
-      goal.imageUrl ? imgMap.get(goal.imageUrl) || null : null,
+      cardImg,
       (safeX / 100) * width,
       (safeY / 100) * height,
       unit,

@@ -26,10 +26,10 @@ export const BOARD_STYLES: BoardStyleMeta[] = [
     description: 'Draggable prints and pins over grid or linen textures.',
   },
   {
-    id: 'gallery_frame',
-    label: 'Gallery Frame',
-    shortLabel: 'Gallery Frame',
-    description: 'Dense warm collage in a black frame with a serif year center.',
+    id: 'scrapbook',
+    label: 'Scrapbook',
+    shortLabel: 'Scrapbook',
+    description: 'Torn paper edges, masking tape, polaroids, and cut-paper title.',
   },
   {
     id: 'mood_wall',
@@ -38,10 +38,10 @@ export const BOARD_STYLES: BoardStyleMeta[] = [
     description: 'Edge-to-edge mosaic mixing photos, quotes, and word tiles.',
   },
   {
-    id: 'scrapbook',
-    label: 'Scrapbook',
-    shortLabel: 'Scrapbook',
-    description: 'Torn paper edges, masking tape, polaroids, and cut-paper title.',
+    id: 'gallery_frame',
+    label: 'Gallery Frame',
+    shortLabel: 'Gallery Frame',
+    description: 'Dense warm collage in a black frame with a serif year center.',
   },
 ];
 
@@ -193,6 +193,7 @@ export const NOTE_TINTS: Record<
 };
 
 export const CARD_STYLES: Array<{ id: CardStyleId; label: string; hint: string }> = [
+  { id: 'cutout', label: 'Cut-out', hint: 'Die-cut sticker' },
   { id: 'polaroid', label: 'Polaroid', hint: 'Matte photo print' },
   { id: 'poster', label: 'Poster', hint: 'Edge-to-edge print' },
   { id: 'boarding', label: 'Pass', hint: 'Flight stub ticket' },

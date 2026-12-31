@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { NOTE_TINTS, PIN_COLORS } from '../data/presets';
 import type { GoalItem } from '../types';
 import {
@@ -6,6 +7,7 @@ import {
   formatShortMonthYear,
   generateAirportCode,
 } from '../utils/boardLogic';
+import { generateCutoutStickerDataUrl, getCachedCutoutDataUrl } from '../utils/cutout';
 
 interface GoalCardProps {
   goal: GoalItem;
@@ -16,6 +18,32 @@ interface GoalCardProps {
 export function GoalCard({ goal, isSelected = false, compact = false }: GoalCardProps) {
   const pin = PIN_COLORS[goal.pinColor] || PIN_COLORS.brass;
   const noteTint = NOTE_TINTS[goal.noteTint] || NOTE_TINTS.cream;
+  const wantsCutout = goal.style === 'cutout' || goal.cutoutMode === 'cutout';
+  const [cutoutUrl, setCutoutUrl] = useState<string | undefined>(() =>
+    wantsCutout && goal.imageUrl ? getCachedCutoutDataUrl(goal.imageUrl) : undefined
+  );
+
+  useEffect(() => {
+    let active = true;
+    if (!wantsCutout || !goal.imageUrl) {
+      setCutoutUrl(undefined);
+      return;
+    }
+    const cached = getCachedCutoutDataUrl(goal.imageUrl);
+    if (cached) {
+      setCutoutUrl(cached);
+      return;
+    }
+    void generateCutoutStickerDataUrl(goal.imageUrl).then((url) => {
+      if (active && url) setCutoutUrl(url);
+    });
+    return () => {
+      active = false;
+    };
+  }, [wantsCutout, goal.imageUrl]);
+
+  const displayImageUrl = wantsCutout && cutoutUrl ? cutoutUrl : goal.imageUrl;
+
   const selectedRing = isSelected
     ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-transparent'
     : '';
@@ -37,6 +65,61 @@ export function GoalCard({ goal, isSelected = false, compact = false }: GoalCard
     </span>
   ) : null;
 
+  if (goal.style === 'cutout') {
+    const stickerDrop = isSelected
+      ? 'drop-shadow(0 0 0 #fbbf24) drop-shadow(0 10px 18px rgba(0,0,0,0.34))'
+      : 'drop-shadow(0 10px 18px rgba(0,0,0,0.30)) drop-shadow(0 2px 4px rgba(0,0,0,0.18))';
+
+    return (
+      <div
+        className={`relative flex select-none flex-col items-center ${
+          compact ? 'w-[122px]' : 'w-[132px]'
+        }`}
+        style={{ filter: stickerDrop }}
+      >
+        {reachedBadge}
+        <div className="relative flex w-full items-center justify-center">
+          {cutoutUrl ? (
+            <img
+              src={cutoutUrl}
+              alt=""
+              draggable={false}
+              className="max-h-[124px] w-auto max-w-full object-contain"
+            />
+          ) : goal.imageUrl ? (
+            <div
+              className={`relative overflow-hidden rounded-[18px] border-[5px] border-[#fcfbf8] bg-[#fcfbf8] shadow-sm ${
+                compact ? 'h-[98px] w-[104px]' : 'h-[106px] w-[112px]'
+              }`}
+            >
+              <img
+                src={goal.imageUrl}
+                alt=""
+                draggable={false}
+                className="h-full w-full rounded-[13px] object-cover"
+              />
+            </div>
+          ) : (
+            <div className="flex h-[88px] w-[104px] items-center justify-center rounded-[18px] border-[5px] border-[#fcfbf8] bg-[#f4f1ea] px-2 text-center text-zinc-900">
+              <span className="font-display text-[13px] font-extrabold leading-tight">
+                {goal.title}
+              </span>
+            </div>
+          )}
+        </div>
+        {/* Small die-cut label pill attached to bottom of sticker */}
+        <div className="-mt-3 z-20 max-w-full rounded-[5px] border-[2.5px] border-[#fcfbf8] bg-zinc-950 px-2 py-0.5 text-center shadow-sm">
+          <div className="truncate font-display text-[9.5px] font-extrabold uppercase tracking-tight text-white">
+            {goal.title}
+          </div>
+          <div className="truncate font-mono text-[6px] font-semibold uppercase tracking-[0.12em] text-zinc-300 tabular-nums">
+            {formatShortMonthYear(goal.date)}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (goal.style === 'boarding') {
     const code = generateAirportCode(goal.title);
     return (
@@ -52,12 +135,14 @@ export function GoalCard({ goal, isSelected = false, compact = false }: GoalCard
           <span className="text-amber-300">{code}</span>
         </div>
         <div className="flex items-center gap-2 p-2">
-          {goal.imageUrl && (
+          {displayImageUrl && (
             <img
-              src={goal.imageUrl}
+              src={displayImageUrl}
               alt=""
               draggable={false}
-              className="h-9 w-9 shrink-0 rounded-[3px] object-cover"
+              className={`h-9 w-9 shrink-0 rounded-[3px] ${
+                wantsCutout && cutoutUrl ? 'bg-zinc-100 object-contain p-0.5' : 'object-cover'
+              }`}
             />
           )}
           <div className="min-w-0 text-left">
@@ -67,7 +152,6 @@ export function GoalCard({ goal, isSelected = false, compact = false }: GoalCard
             <div className="mt-0.5 truncate font-mono text-[7.5px] font-semibold text-zinc-500 tabular-nums">
               {formatBadgeDate(goal.date)}
             </div>
-            {/* Minimal barcode decoration */}
             <div className="mt-1 flex h-[6px] items-stretch gap-[1.5px] opacity-65">
               {[2, 1, 3, 1, 2, 1, 1, 3, 1, 2, 1].map((w, i) => (
                 <span key={i} className="bg-zinc-900" style={{ width: `${w}px` }} />
@@ -89,10 +173,12 @@ export function GoalCard({ goal, isSelected = false, compact = false }: GoalCard
         {reachedBadge}
         {pushpin}
         <img
-          src={goal.imageUrl}
+          src={displayImageUrl}
           alt=""
           draggable={false}
-          className="h-full w-full object-cover"
+          className={`h-full w-full ${
+            wantsCutout && cutoutUrl ? 'bg-[#ebe8e1] object-contain p-1.5' : 'object-cover'
+          }`}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 p-2 text-left">
@@ -118,12 +204,16 @@ export function GoalCard({ goal, isSelected = false, compact = false }: GoalCard
         {reachedBadge}
         {pushpin}
         <div className="relative h-[42px] overflow-hidden bg-zinc-900">
-          {goal.imageUrl && (
+          {displayImageUrl && (
             <img
-              src={goal.imageUrl}
+              src={displayImageUrl}
               alt=""
               draggable={false}
-              className="h-full w-full object-cover opacity-75"
+              className={`h-full w-full ${
+                wantsCutout && cutoutUrl
+                  ? 'object-contain p-0.5 opacity-95'
+                  : 'object-cover opacity-75'
+              }`}
             />
           )}
           <div className="absolute inset-0 bg-black/30" />
@@ -214,12 +304,14 @@ export function GoalCard({ goal, isSelected = false, compact = false }: GoalCard
       {reachedBadge}
       {pushpin}
       <div className={`overflow-hidden bg-zinc-200 ${compact ? 'h-[80px]' : 'h-[86px]'}`}>
-        {goal.imageUrl ? (
+        {displayImageUrl ? (
           <img
-            src={goal.imageUrl}
+            src={displayImageUrl}
             alt=""
             draggable={false}
-            className="h-full w-full object-cover"
+            className={`h-full w-full ${
+              wantsCutout && cutoutUrl ? 'bg-[#ebe8e1] object-contain p-1' : 'object-cover'
+            }`}
           />
         ) : null}
       </div>
