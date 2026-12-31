@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <!-- Matte obsidian board backing -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#0a0a0b"/>
+  <!-- Architectural hairline blueprint grid -->
+  <g stroke="#ffffff" stroke-opacity="0.16" stroke-width="1">
+    <path d="M18 8V56M32 8V56M46 8V56"/>
+    <path d="M8 18H56M8 32H56M8 46H56"/>
+  </g>
+  <!-- Crisp drafting border frame -->
+  <rect x="8.5" y="8.5" width="47" height="47" rx="9" stroke="#ffffff" stroke-opacity="0.28" stroke-width="1"/>
+  <!-- Slightly tilted pinned goal card -->
+  <g transform="rotate(-5 32 34)">
+    <rect x="17" y="18" width="30" height="32" rx="4" fill="#f5f5f3"/>
+    <rect x="21" y="22" width="22" height="17" rx="2" fill="#27272a"/>
+    <path d="M21 35L28 29L33 34L38 30L43 35V39H21V35Z" fill="#71717a"/>
+    <rect x="22" y="42.5" width="14" height="2.4" rx="1.2" fill="#0a0a0b"/>
+    <rect x="22" y="46.2" width="9" height="1.8" rx="0.9" fill="#71717a"/>
+  </g>
+  <!-- Minimalist metallic pushpin -->
+  <circle cx="32" cy="18.5" r="4.5" fill="#ffffff"/>
+  <circle cx="32" cy="18.5" r="2.1" fill="#0a0a0b"/>
+</svg>
