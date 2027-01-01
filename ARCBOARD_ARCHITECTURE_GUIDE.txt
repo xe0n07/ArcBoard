@@ -1,0 +1,226 @@
+================================================================================
+  ARCBOARD — BEGINNER-FRIENDLY ARCHITECTURE & WORKFLOW GUIDE
+  Plain-English walkthrough of how ArcBoard is built and how everything works
+================================================================================
+
+Target Website : https://arcboard.archid.tech/
+Creator        : Ujjwal Subedi (https://x.com/Ujjwal733417)
+Last Updated   : January 2027
+
+
+1. THE BIG PICTURE (HOW ARCBOARD WORKS IN 30 SECONDS)
+--------------------------------------------------------------------------------
+ArcBoard is mostly a "client-side" web app. That means almost all the magic—
+drawing your vision board, cutting out photo backgrounds, blurring your teaser,
+and exporting crisp PNGs or A4 PDFs—happens directly inside the user's OWN web
+browser (phone or laptop), NOT on a heavy remote server.
+
+Why is that awesome?
+  - Privacy: User photos never leave their device.
+  - Speed  : Exports finish immediately without uploading big files.
+  - Cost   : A tiny Node.js server serves the app files; no GPU/image server needed.
+
+
+2. STEP-BY-STEP USER WORKFLOW
+--------------------------------------------------------------------------------
+  Step 1 — Landing Hero
+    The app loads in Dark Mode by default (using a tiny script in index.html
+    so there is no white flash while loading). A rotating preview showcases
+    Pinboard and Scrapbook themes on both a Laptop (Landscape) and Phone
+    (Portrait) screen, pausing automatically when hovered.
+
+  Step 2 — Quick Build Wizard (01 / 02)
+    Users pick goals across 7 categories (Loans & Money, Cars & Home, Flights &
+    Travel, Fitness & Wellness, Career & Build, Mind & Habits, Love & Social),
+    then choose a visual style and generate a ready-made board in 2 steps.
+
+  Step 3 — The Studio (02 / STUDIO)
+    Users edit their board title, year, goals, target dates, photos, notes,
+    card styles (Cut-out, Polaroid, Poster, Pass, Race Bib, Plaque, Note),
+    pin colors, and "Reached" stamps.
+      - On Pinboard & Scrapbook: drag pins/cards and the title anywhere.
+      - On Mood Wall & Gallery Frame: drag tiles to swap their grid positions.
+      - Undo / Redo (up to 40 steps) via buttons or Ctrl+Z / Cmd+Z.
+
+  Step 4 — Auto Photo & Uploads
+    - Upload: Images up to 15 MB are read locally, compressed in the browser,
+      and stored only in memory/local browser storage.
+    - Auto Photo: Calls the public Wikimedia Commons API from the browser,
+      filters out junk/tiny/portrait-mismatched results, scores candidates, and
+      picks a fresh photo each time the button is clicked.
+    - Cut-out mode: A custom edge-flood background-removal algorithm runs on
+      HTML5 Canvas to turn simple photos into realistic die-cut stickers.
+
+  Step 5 — Exports & Blurred Teasers
+    - Portrait (1206 x 2622 px PNG) & Landscape (2560 x 1440 px PNG) wallpapers.
+    - Share blurred (Smear, Frosted glass, or Pixel mosaic): mathematically
+      shrinks the board to a tiny unreadable grid BEFORE applying effects, so
+      text/dates/faces can never be recovered from the exported image.
+    - Calendar reminder (.ics file): generated purely in JavaScript so users
+      can save their reveal date to Google, Apple, or Outlook Calendar.
+    - Social & Print: IG Story, X Post, 2-slide X Carousel, and A4 PDF via jsPDF.
+
+  Step 6 — Persistence Without Login
+    - Every visit opens a fresh default board (so nothing feels cluttered), and
+      reloading warns the user if they have unsaved edits (beforeunload event).
+    - Text-only goal pins (titles, dates, metrics, subtitles—NO images) can be
+      saved privately in the user's browser via localStorage + a 1-year cookie
+      mirror ("Saved Pins" drawer). No account or password is required.
+
+
+3. LANGUAGES, FRAMEWORKS & CORE TOOLS
+--------------------------------------------------------------------------------
+  Languages
+    - TypeScript (.ts, .tsx) : JavaScript with safety types to catch bugs early.
+    - HTML5 (index.html)     : Page structure, SEO meta tags, JSON-LD schema.
+    - CSS3 (Tailwind CSS v4) : Styling, dark/light themes, custom scrollbars,
+                               and animations (keyframes).
+
+  Frontend Framework & Build Tools
+    - React 19 (react, react-dom) : Builds reusable UI pieces ("components").
+    - Vite 8 (vite, @vitejs/plugin-react) : Fast dev server & production bundler.
+    - tsx                         : Runs TypeScript server files directly.
+    - esbuild                     : Fast JavaScript/TypeScript transpiler.
+    - TypeScript compiler (tsc)   : Checks code for type errors (npm run lint).
+
+  Backend / Web Server
+    - Node.js + Express 4 (server.ts)
+        * In DEVELOPMENT: mounts Vite middleware on port 3000 so edits load fast.
+        * In PRODUCTION : serves the built static files inside /dist and falls
+                          back to index.html for any route (Single Page App).
+        * Note: ArcBoard does NOT have a heavy backend database API for user
+          boards or photos—Express simply delivers the app cleanly.
+
+
+4. INSTALLED PACKAGES & LIBRARIES (FROM package.json)
+--------------------------------------------------------------------------------
+  Runtime Dependencies
+    - react / react-dom (^19.0.1)    : UI rendering engine.
+    - vite (^8.3.0)                  : App bundler & dev server.
+    - @vitejs/plugin-react (^6.1.1)  : Connects React JSX to Vite.
+    - tailwindcss (^4.3.3) &
+      @tailwindcss/vite (^4.3.3)     : Utility-first CSS styling framework.
+    - lucide-react (^0.546.0)        : Crisp line icons (Share, Sun, Moon, etc.).
+    - react-day-picker (^10.0.3)     : Accessible calendar date picker widget.
+    - date-fns (^4.4.0)              : Date formatting & day-count math helpers.
+    - jspdf (^4.2.1)                 : Generates printable A4 PDF posters locally.
+    - express (^4.21.2)              : Lightweight Node.js HTTP server.
+    - dotenv (^17.2.3)               : Reads environment variables from .env.
+    - firebase (^13.5.1)             : Optional Firestore + GA4 event analytics.
+    - @vercel/analytics (^2.0.1)     : Lightweight privacy-friendly view counter.
+    - @google/genai (^2.4.0)         : SDK bundled in template (not required for
+                                       core client-side board editing).
+    - eslint (^10.17.0)              : Code linting / quality checks.
+    - @firebase/eslint-plugin-security-rules (^0.0.2) : Checks Firestore rules.
+
+  Dev Dependencies (used only while coding / building)
+    - typescript (^7.0.2)            : Type checking.
+    - tsx (^4.21.0)                  : Runs server.ts and Node unit tests.
+    - esbuild (^0.25.0)              : Bundler dependency.
+    - autoprefixer (^10.4.21)        : Adds browser CSS prefixes.
+    - @types/*                       : TypeScript definitions for Node, React,
+                                       and Express.
+
+
+5. THIRD-PARTY APIs & EXTERNAL SERVICES
+--------------------------------------------------------------------------------
+  1. Wikimedia Commons API (https://commons.wikimedia.org/w/api.php)
+     - Purpose : Powers the "Auto Photo" button without needing an API key.
+     - How     : Browser sends a CORS-friendly search request, scores candidate
+                 images by resolution and aspect ratio, and avoids repeating
+                 the previous photo on re-click.
+
+  2. Google Fonts (https://fonts.googleapis.com)
+     - Purpose : Loads Bricolage Grotesque (headings), DM Sans (body text),
+                 Playfair Display (serif accents), JetBrains Mono (labels),
+                 and Caveat (handwritten scrapbook titles).
+
+  3. Firebase Firestore & Google Analytics 4 (src/lib/firebase.ts & analytics.ts)
+     - Purpose : Records anonymous product events ONLY (e.g., page_view,
+                 theme_change, download_phone, share_open) in a Firestore
+                 collection named "site_events".
+     - Privacy : NEVER stores user goal text, dates, emails, or photos.
+                 If Firebase is offline or blocked, the app keeps working 100%.
+
+  4. Vercel Web Analytics (@vercel/analytics)
+     - Purpose : Lightweight page-view metrics when deployed on Vercel.
+
+
+6. FOLDER STRUCTURE CHEAT SHEET
+--------------------------------------------------------------------------------
+  /index.html                     -> HTML entry point, dark-mode pre-paint,
+                                     SEO meta tags (LATAM & EMEAC), JSON-LD.
+  /server.ts                      -> Tiny Express server (serves /dist on :3000).
+  /package.json                   -> Project scripts & library list.
+  /public/
+      robots.txt                  -> Tells search engines what to crawl.
+      sitemap.xml                 -> Search engine map + hreflang alternates.
+      site.webmanifest            -> App icon & name info for mobile installs.
+      assets/ & icons             -> Favicons, OG share image, static media.
+  /src/
+      main.tsx                    -> Starts React and mounts <App />.
+      App.tsx                     -> Main state hub (board, dark mode, hero
+                                     carousel, undo/redo, exports, modals).
+      index.css                   -> Tailwind import, dark/light themes, board
+                                     surface textures, scrollbars, animations.
+      types.ts                    -> Shared TypeScript data shapes (BoardState,
+                                     GoalItem, theme IDs, etc.).
+      /assets/images/             -> 11 bundled high-quality local .jpg photos
+                                     (Alaska, Kyoto, Amalfi, Gym, Family, etc.).
+      /data/presets.ts            -> All board styles, surfaces, scrapbook
+                                     themes, default 9 goals, starter templates.
+      /lib/
+          firebase.ts             -> Safe Firebase initialization & error helper.
+          analytics.ts            -> Anonymous event logger (GA4 + Firestore).
+      /components/
+          BoardCanvas.tsx         -> Interactive Laptop & Phone board preview
+                                     with drag-and-drop & drag-to-reorder.
+          GoalCard.tsx            -> Renders individual Pinboard cards (Pass,
+                                     Polaroid, Poster, Race Bib, Cut-out, etc.).
+          GoalEditorPanel.tsx     -> Right-side editor for adding/editing pins.
+          OnboardingWizard.tsx    -> 2-step goal picker wizard (01 / 02).
+          ShowcaseSection.tsx     -> Filterable Starter Templates grid (03).
+          BlurredPreviewTeaser.tsx-> Hero blurred preview with running light
+                                     border & animated Trending arrow.
+          ShareModal.tsx          -> Blurred share, IG Story, X Post, Carousel,
+                                     and A4 PDF dialog (closes with Escape).
+          SavedPinsDrawer.tsx     -> Private browser-only Saved Pins vault.
+          DatePicker.tsx          -> Styled calendar date picker wrapper.
+          NewYearTicker.tsx       -> Top scrolling 2027 announcement bar.
+          ClickBurstLayer.tsx     -> Subtle visual burst on canvas clicks.
+      /utils/
+          boardLogic.ts           -> Pure math for layouts, bounds, days left.
+          collageLayout.ts        -> Grid math for Gallery Frame, Mood Wall,
+                                     and Scrapbook (clock & bottom safe zones).
+          canvasExporter.ts       -> Draws exact high-res PNGs and A4 PDFs.
+          blurExporter.ts         -> Destructive downscale blur + .ics export.
+          cutout.ts               -> Background removal for sticker cut-outs.
+          imageSearch.ts          -> Wikimedia Auto Photo search & ranking.
+          savedPinsVault.ts       -> localStorage + cookie vault helpers.
+          cursorAssets.ts         -> Custom 3D-style desktop cursor SVGs.
+          *.test.ts               -> Automated unit tests (run via Node test).
+
+
+7. HOW TO RUN & TEST LOCALLY (FOR LEARNING)
+--------------------------------------------------------------------------------
+  1. Install packages  :  npm install
+  2. Start dev server  :  npm run dev         (runs server.ts on port 3000)
+  3. Type-check code   :  npm run lint        (runs tsc --noEmit)
+  4. Run unit tests    :  npx tsx --test src/utils/*.test.ts
+  5. Build production  :  npm run build       (outputs optimized files to /dist)
+  6. Run production    :  NODE_ENV=production npm start
+
+
+8. ARCHITECTURE TAKEAWAYS FOR A BEGINNER
+--------------------------------------------------------------------------------
+  - Keep "pure logic" (math, filtering, validation) inside /src/utils/ so you
+    can test it easily without needing a browser.
+  - Keep "visual UI" inside /src/components/ so each piece has one clear job.
+  - Whenever possible, let the user's browser do image rendering via HTML5
+    <canvas>—it keeps your app fast, private, and cheap to host.
+  - Always treat external services (Firebase, Wikimedia) as optional: if they
+    fail or time out, the core app should still work seamlessly.
+
+================================================================================
+  End of ArcBoard Architecture Guide
+================================================================================

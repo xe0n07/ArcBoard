@@ -289,7 +289,7 @@ function SelectedCardInspector({
     >
       {/* Tile kind switcher for Gallery Frame, Mood Wall & Scrapbook */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
           Card look
         </span>
         <div className="inline-flex border border-zinc-950/15 dark:border-zinc-700">
@@ -300,7 +300,7 @@ function SelectedCardInspector({
                 key={opt.id}
                 type="button"
                 onClick={() => onUpdate({ tileKind: opt.id })}
-                className={`px-2.5 py-1 text-[10px] font-semibold transition ${
+                className={`px-2.5 py-1 text-[11px] font-semibold transition ${
                   idx !== 0 ? 'border-l border-zinc-950/12 dark:border-zinc-700' : ''
                 } ${
                   active
@@ -349,7 +349,7 @@ function SelectedCardInspector({
                   cutoutPreviewUrl={cutoutPreview}
                 />
                 <span
-                  className={`truncate text-[10px] font-semibold leading-none ${
+                  className={`truncate text-[11px] font-semibold leading-none ${
                     active ? 'text-zinc-950 dark:text-[#f5f2ec]' : 'text-zinc-600 dark:text-zinc-400'
                   }`}
                 >
@@ -460,7 +460,7 @@ function SelectedCardInspector({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-400">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-400">
             Pin
           </span>
           <div className="flex items-center gap-1.5">
@@ -487,7 +487,7 @@ function SelectedCardInspector({
 
         {goal.style === 'note' && (
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">
               Paper
             </span>
             {(Object.keys(NOTE_TINTS) as NoteTint[]).map((tint) => {
@@ -511,7 +511,7 @@ function SelectedCardInspector({
       </div>
 
       {note && (
-        <p className="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">{note}</p>
+        <p className="font-mono text-[11px] text-zinc-600 dark:text-zinc-300">{note}</p>
       )}
     </div>
   );
@@ -778,7 +778,7 @@ export function GoalEditorPanel({
             <div>
               <label
                 htmlFor="new-goal-title"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400"
+                className="mb-1 block font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400"
               >
                 Title or quote
               </label>
@@ -796,7 +796,7 @@ export function GoalEditorPanel({
               />
             </div>
             <div>
-              <span className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-400">
+              <span className="mb-1 block font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-400">
                 Target Date
               </span>
               <DatePicker
@@ -815,7 +815,7 @@ export function GoalEditorPanel({
             <div>
               <label
                 htmlFor="new-goal-bucket"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-400"
+                className="mb-1 block font-mono text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-400"
               >
                 Category
               </label>
@@ -835,7 +835,7 @@ export function GoalEditorPanel({
             <div>
               <label
                 htmlFor="new-goal-kind"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400"
+                className="mb-1 block font-mono text-[11px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400"
               >
                 Tile Type
               </label>
@@ -855,7 +855,7 @@ export function GoalEditorPanel({
             <div className="col-span-2 sm:col-span-1">
               <label
                 htmlFor="new-goal-style"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400"
+                className="mb-1 block font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400"
               >
                 Pin Style
               </label>
@@ -895,7 +895,7 @@ export function GoalEditorPanel({
             />
           </div>
 
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+          <p className="text-[11px] text-zinc-600 dark:text-zinc-300">
             Photos stay strictly on your device. Auto-fetched web photos never hit our servers and reset on refresh.
           </p>
 
@@ -1001,7 +1001,7 @@ export function GoalEditorPanel({
                     ) : goal.imageUrl ? (
                       <img src={goal.imageUrl} alt="" className="h-full w-full object-cover" />
                     ) : (
-                      <Upload className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+                      <Upload className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
                     )}
                     <input
                       type="file"
@@ -1024,18 +1024,18 @@ export function GoalEditorPanel({
                       onChange={(e) => onUpdateGoal(goal.id, { title: e.target.value })}
                       className="w-full min-w-0 bg-transparent font-display text-sm font-bold text-zinc-950 outline-none focus:underline dark:text-[#f5f2ec]"
                     />
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-600 dark:text-zinc-300">
                       <DatePicker
                         value={goal.date}
                         compact
                         ariaLabel={`Target date for ${goal.title}`}
                         onChange={(nextIso) => onUpdateGoal(goal.id, { date: nextIso })}
                       />
-                      <span className="font-mono text-[10px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                      <span className="font-mono text-[11px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                         {formatDaysLeftLabel(goal.date)}
                       </span>
                       {goal.isEphemeralImage && (
-                        <span className="font-mono text-[10px] text-sky-600 dark:text-sky-400">temp photo</span>
+                        <span className="font-mono text-[11px] text-sky-600 dark:text-sky-400">temp photo</span>
                       )}
                     </div>
                   </div>
@@ -1052,7 +1052,7 @@ export function GoalEditorPanel({
                     }}
                     aria-label={goal.reached ? `Unmark ${goal.title} reached` : `Mark ${goal.title} reached`}
                     title={goal.reached ? 'Goal reached' : 'Stamp goal reached'}
-                    className={`cursor-app-success inline-flex items-center gap-1 border px-2 py-1 text-[10px] font-mono font-bold uppercase tracking-wider transition ${
+                    className={`cursor-app-success inline-flex items-center gap-1 border px-2 py-1 text-[11px] font-mono font-bold uppercase tracking-wider transition ${
                       goal.reached
                         ? 'border-emerald-700 bg-emerald-800 text-white dark:border-emerald-500 dark:bg-emerald-700'
                         : 'border-zinc-950/15 bg-white text-zinc-600 hover:border-emerald-700 hover:text-emerald-800 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-300 dark:hover:border-emerald-500 dark:hover:text-emerald-300'

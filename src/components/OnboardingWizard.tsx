@@ -240,9 +240,9 @@ export function OnboardingWizard({
                           {id}
                         </h3>
                       </div>
-                      <p className="mt-1 truncate text-[11px] text-zinc-500 dark:text-zinc-400">{hint}</p>
+                      <p className="mt-1 truncate text-xs text-zinc-600 dark:text-zinc-300">{hint}</p>
                     </div>
-                    <span className="font-mono text-[10px] font-medium text-zinc-400 tabular-nums">
+                    <span className="font-mono text-[11px] font-semibold text-zinc-500 tabular-nums dark:text-zinc-300">
                       0{index + 1}
                     </span>
                   </div>
@@ -264,8 +264,8 @@ export function OnboardingWizard({
                           <div className="min-w-0">
                             <div className="truncate text-xs font-semibold">{option.label}</div>
                             <div
-                              className={`truncate font-mono text-[10px] ${
-                                active ? 'text-zinc-300 dark:text-zinc-600' : 'text-zinc-500 dark:text-zinc-400'
+                              className={`truncate font-mono text-[11px] ${
+                                active ? 'text-zinc-200 dark:text-zinc-700' : 'text-zinc-600 dark:text-zinc-300'
                               }`}
                             >
                               {option.metric || option.subtitle}

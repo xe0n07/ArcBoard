@@ -133,7 +133,7 @@ const HERO_SHOWCASES: Array<{ id: string; label: string; board: BoardState }> = 
     id: 'scrapbook-botanical',
     label: 'Scrapbook · Botanical',
     board: templateToBoard('tpl-scrapbook-botanical', {
-      title: 'Travel Diaries',
+      title: 'Quiet Journal',
       scrapbookTheme: 'dark_botanical',
     }),
   },
@@ -158,9 +158,9 @@ function clearLegacyBoardStorage() {
 
 function loadInitialDarkMode(): boolean {
   try {
-    return localStorage.getItem(UI_MODE_KEY) === 'dark';
+    return localStorage.getItem(UI_MODE_KEY) !== 'light';
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -944,13 +944,13 @@ export default function App() {
                       );
                     })}
                   </div>
-                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-600 tabular-nums dark:text-zinc-400">
+                  <span className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.12em] text-zinc-700 tabular-nums dark:text-zinc-200">
                     {String(heroSlideIndex + 1).padStart(2, '0')} / {String(HERO_SHOWCASES.length).padStart(2, '0')}
                   </span>
                 </div>
               )}
 
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-zinc-600 dark:text-zinc-400">
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-zinc-700 dark:text-zinc-300">
                 <div className="inline-flex items-center gap-3">
                   <span className="inline-flex items-center gap-1">
                     <Laptop className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
@@ -1154,7 +1154,7 @@ export default function App() {
                 {studioView === 'dual' ? (
                   <div className="grid items-end gap-5 sm:grid-cols-12">
                     <div className="min-w-0 sm:col-span-8 lg:col-span-9">
-                      <div className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                      <div className="mb-2 flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-200">
                         <Laptop className="h-3.5 w-3.5" />
                         <span>
                           Landscape
@@ -1182,7 +1182,7 @@ export default function App() {
                       />
                     </div>
                     <div className="mx-auto w-full min-w-0 max-w-[215px] sm:col-span-4 lg:col-span-3 sm:max-w-none">
-                      <div className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                      <div className="mb-2 flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-200">
                         <Smartphone className="h-3.5 w-3.5" />
                         <span>Portrait</span>
                       </div>
@@ -1269,9 +1269,9 @@ export default function App() {
               {/* Ruled 3x2 scrapbook theme strip */}
               {board.boardStyle === 'scrapbook' && (
                 <div className="border-b border-zinc-950/10 bg-white dark:border-zinc-800 dark:bg-[#1a1816]">
-                  <div className="flex items-center justify-between border-b border-zinc-950/10 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] dark:border-zinc-800 sm:px-6">
-                    <span className="text-teal-600 dark:text-teal-400">Scrapbook themes</span>
-                    <span className="font-mono text-zinc-500 dark:text-zinc-400">
+                  <div className="flex items-center justify-between border-b border-zinc-950/10 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] dark:border-zinc-800 sm:px-6">
+                    <span className="text-teal-600 dark:text-teal-300">Scrapbook themes</span>
+                    <span className="font-mono text-zinc-700 dark:text-zinc-200">
                       {activeScrapbookTheme.label}
                     </span>
                   </div>

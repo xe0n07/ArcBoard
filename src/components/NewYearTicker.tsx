@@ -22,7 +22,7 @@ function TickerTrack({ ariaHidden = false }: { ariaHidden?: boolean }) {
         return (
           <span key={`${ariaHidden ? 'b' : 'a'}-${idx}`} className="inline-flex items-center gap-7 whitespace-nowrap">
             <span
-              className={`text-[10px] tracking-[0.03em] sm:text-[10.5px] ${
+              className={`text-[11px] tracking-[0.025em] sm:text-[11.5px] ${
                 isNewYearGreeting ? 'font-extrabold' : 'font-semibold'
               }`}
             >
@@ -41,9 +41,9 @@ export function NewYearTicker() {
     <div
       role="region"
       aria-label="New Year 2027 announcement"
-      className="relative z-30 flex h-6 w-full items-center overflow-hidden border-b border-zinc-950/15 bg-zinc-950 text-[#f5f2ec] dark:border-zinc-700/80 dark:bg-[#f5f2ec] dark:text-[#141311] sm:h-[26px]"
+      className="relative z-30 flex h-7 w-full items-center overflow-hidden border-b border-zinc-950/15 bg-zinc-950 text-[#f5f2ec] dark:border-zinc-700/80 dark:bg-[#f5f2ec] dark:text-[#141311] sm:h-[28px]"
     >
-      <div className="relative z-10 flex h-full shrink-0 items-center gap-1 border-r border-white/15 bg-zinc-950 px-2.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] dark:border-black/15 dark:bg-[#f5f2ec] sm:px-3">
+      <div className="relative z-10 flex h-full shrink-0 items-center gap-1 border-r border-white/15 bg-zinc-950 px-2.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.12em] dark:border-black/15 dark:bg-[#f5f2ec] sm:px-3">
         <span aria-hidden="true">🎆</span>
         <span>2027</span>
       </div>

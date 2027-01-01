@@ -129,19 +129,19 @@ export function ShowcaseSection({ onUseTemplate }: ShowcaseSectionProps) {
               <div className="flex flex-1 flex-col p-6 sm:p-7">
                 <div className="flex items-baseline justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="font-mono text-[10px] font-semibold text-amber-700 tabular-nums dark:text-amber-400">
+                    <span className="font-mono text-xs font-semibold text-amber-700 tabular-nums dark:text-amber-400">
                       0{idx + 1}
                     </span>
                     <h3 className="truncate font-display text-lg font-extrabold tracking-tight text-zinc-950 dark:text-[#f5f2ec]">
                       {tpl.title}
                     </h3>
                   </div>
-                  <span className="shrink-0 font-mono text-[11px] font-medium text-sky-700 dark:text-sky-400">
+                  <span className="shrink-0 font-mono text-xs font-medium text-sky-700 dark:text-sky-300">
                     {styleMeta.shortLabel}
                   </span>
                 </div>
 
-                <p className="mt-1.5 flex items-center gap-2 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                <p className="mt-1.5 flex items-center gap-2 font-mono text-xs text-zinc-600 dark:text-zinc-300">
                   <span
                     className="inline-block h-2.5 w-2.5 shrink-0 border border-black/20 dark:border-white/25"
                     style={{ background: sbTheme ? sbTheme.swatchGradient : theme.swatchGradient }}
@@ -152,7 +152,7 @@ export function ShowcaseSection({ onUseTemplate }: ShowcaseSectionProps) {
                   <span>{tpl.goals.length} items</span>
                 </p>
 
-                <p className="mt-3 flex-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                <p className="mt-3 flex-1 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
                   {tpl.summary}
                 </p>
 

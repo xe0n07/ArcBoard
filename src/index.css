@@ -312,6 +312,40 @@ html.dark .blurred-teaser-beam-clip {
   transform-origin: center;
 }
 
+/* Rising stock-chart climb animation for the Trending badge arrow */
+@keyframes trendingArrowClimb {
+  0% {
+    transform: translate(-1.5px, 2px) scale(0.92);
+    opacity: 0.72;
+  }
+  28% {
+    transform: translate(-0.2px, 0.4px) scale(1);
+    opacity: 0.95;
+  }
+  42% {
+    transform: translate(0.2px, 1px) scale(0.98);
+    opacity: 0.9;
+  }
+  72% {
+    transform: translate(2px, -2px) scale(1.16);
+    opacity: 1;
+    filter: drop-shadow(0 0 4px rgba(16, 185, 129, 0.65));
+  }
+  88% {
+    transform: translate(1.2px, -1.2px) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-1.5px, 2px) scale(0.92);
+    opacity: 0.72;
+  }
+}
+
+.trending-arrow-climb {
+  animation: trendingArrowClimb 1.9s cubic-bezier(0.32, 0.72, 0.24, 1) infinite;
+  transform-origin: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .click-burst-ring,
   .pin-drop-enter,
@@ -320,6 +354,7 @@ html.dark .blurred-teaser-beam-clip {
   .cta-attention-hop,
   .float-open-studio-bounce,
   .share-icon-bounce,
+  .trending-arrow-climb,
   .blurred-teaser-beam-clip::before {
     animation: none !important;
     transition: none !important;
