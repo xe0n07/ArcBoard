@@ -27,19 +27,40 @@ export function getSafeContentZone(
   insetFrame = false
 ): SafeZone {
   if (device === 'mobile') {
-    const top = previewMode === 'lock' ? 0.225 : previewMode === 'home' ? 0.08 : 0.045;
-    const bottom = previewMode === 'lock' ? 0.915 : 0.955;
-    const padX = insetFrame ? 0.068 : 0.032;
+    const top =
+      previewMode === 'lock'
+        ? insetFrame
+          ? 0.278
+          : 0.268
+        : previewMode === 'home'
+        ? 0.085
+        : 0.05;
+    const bottom = previewMode === 'lock' ? 0.868 : 0.95;
+    const padX = insetFrame ? 0.078 : 0.05;
     return { x: padX, y: top, w: 1 - padX * 2, h: bottom - top };
   }
-  const top = previewMode === 'lock' ? 0.215 : 0.055;
-  const bottom = 0.945;
-  const padX = insetFrame ? 0.042 : 0.025;
+  const top =
+    previewMode === 'lock'
+      ? insetFrame
+        ? 0.275
+        : 0.258
+      : 0.065;
+  const bottom = 0.932;
+  const padX = insetFrame ? 0.056 : 0.044;
   return { x: padX, y: top, w: 1 - padX * 2, h: bottom - top };
 }
 
-function chooseGrid(count: number, device: DeviceTarget, reserveCenter: boolean): { cols: number; rows: number } {
-  const slotsNeeded = Math.max(1, count) + (reserveCenter ? (count <= 6 ? 1 : device === 'laptop' ? 2 : 1) : 0);
+function chooseGrid(
+  count: number,
+  device: DeviceTarget,
+  reserveCenter: boolean
+): { cols: number; rows: number } {
+  // Exact 3x3 symmetrical mosaic for 9-goal Mood Wall on laptop
+  if (!reserveCenter && device === 'laptop' && count === 9) {
+    return { cols: 3, rows: 3 };
+  }
+  const slotsNeeded =
+    Math.max(1, count) + (reserveCenter ? (count <= 6 ? 1 : device === 'laptop' ? 2 : 1) : 0);
   if (device === 'mobile') {
     if (slotsNeeded <= 4) return { cols: 2, rows: 2 };
     if (slotsNeeded <= 6) return { cols: 2, rows: 3 };
@@ -65,7 +86,7 @@ function chooseGrid(count: number, device: DeviceTarget, reserveCenter: boolean)
 /**
  * Dense Gallery Frame layout: thick matte black museum frame surrounding a warm
  * edge-to-edge collage with a prominent cream italic serif year centerpiece.
- * Works cleanly with 3 to 30 user items.
+ * Works cleanly with 3 to 30 user items with zero empty gaps.
  */
 export function computeGalleryFrameLayout(
   count: number,
@@ -73,7 +94,7 @@ export function computeGalleryFrameLayout(
   previewMode: PreviewMode = 'lock'
 ): { frame: SafeZone; centerpiece: TileRect; tiles: TileRect[] } {
   const safe = getSafeContentZone(device, previewMode, true);
-  const framePad = device === 'mobile' ? 0.022 : 0.02;
+  const framePad = device === 'mobile' ? 0.018 : 0.018;
   const frame: SafeZone = {
     x: safe.x - framePad,
     y: safe.y - framePad,
@@ -112,19 +133,40 @@ export function computeGalleryFrameLayout(
     }
   }
 
+  const capped = Math.min(count, freeCells.length);
+  const usedCells = freeCells.slice(0, capped);
+  const lastRowCount = usedCells.filter((cell) => cell.r === rows - 1).length;
+  const lastRowOccupied = Array.from({ length: cols }).some((_, c) => occupied.has(`${rows - 1},${c}`));
+  const stretchLastRow = !lastRowOccupied && lastRowCount > 0 && lastRowCount < cols;
+
   const tiles: TileRect[] = [];
   const gap = Math.min(cellW, cellH) * 0.015;
+  let lastRowIndex = 0;
   for (let i = 0; i < count; i += 1) {
     const cell = freeCells[i % freeCells.length];
-    tiles.push({
-      x: safe.x + cell.c * cellW + gap,
-      y: safe.y + cell.r * cellH + gap,
-      w: cellW - gap * 2,
-      h: cellH - gap * 2,
-      rotation: 0,
-      zIndex: 2,
-      goalIndex: i,
-    });
+    if (stretchLastRow && cell.r === rows - 1 && i < capped) {
+      const spanW = safe.w / lastRowCount;
+      tiles.push({
+        x: safe.x + lastRowIndex * spanW + gap,
+        y: safe.y + cell.r * cellH + gap,
+        w: spanW - gap * 2,
+        h: cellH - gap * 2,
+        rotation: 0,
+        zIndex: 2,
+        goalIndex: i,
+      });
+      lastRowIndex += 1;
+    } else {
+      tiles.push({
+        x: safe.x + cell.c * cellW + gap,
+        y: safe.y + cell.r * cellH + gap,
+        w: cellW - gap * 2,
+        h: cellH - gap * 2,
+        rotation: 0,
+        zIndex: 2,
+        goalIndex: i,
+      });
+    }
   }
 
   return { frame, centerpiece, tiles };
@@ -143,7 +185,7 @@ export function computeMoodWallLayout(
   const { cols, rows } = chooseGrid(count, device, false);
   const cellW = area.w / cols;
   const cellH = area.h / rows;
-  const gap = Math.min(cellW, cellH) * 0.012;
+  const gap = Math.min(cellW, cellH) * 0.018;
 
   const tiles: TileRect[] = [];
   const totalSlots = cols * rows;

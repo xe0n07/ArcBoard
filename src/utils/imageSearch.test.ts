@@ -62,4 +62,45 @@ test('scorePhotoCandidate prefers high-res format-matched photos and rejects jun
   assert.ok(
     scorePhotoCandidate(skinnyPortrait, 'Paris', 'poster') > 0
   );
+
+  // Rejects historical / archival year filenames and unrelated zero-match photos
+  const historical = {
+    title: 'File:Paris_street_1924.jpg',
+    index: 0,
+    imageinfo: [{ thumburl: 'https://x/h.jpg', mime: 'image/jpeg', width: 1400, height: 900 }],
+  };
+  assert.equal(scorePhotoCandidate(historical, 'Paris', 'polaroid'), -1);
+
+  const unrelated = {
+    title: 'File:Random_bus_ticket.jpg',
+    index: 0,
+    imageinfo: [{ thumburl: 'https://x/r.jpg', mime: 'image/jpeg', width: 1400, height: 900 }],
+  };
+  assert.equal(scorePhotoCandidate(unrelated, 'Alaska', 'polaroid'), -1);
+
+  const descMap = {
+    title: 'File:Alaska_overview.jpg',
+    index: 0,
+    imageinfo: [
+      {
+        thumburl: 'https://x/m.jpg',
+        mime: 'image/jpeg',
+        width: 1400,
+        height: 900,
+        extmetadata: { ImageDescription: { value: 'Topographic map of Alaska' } },
+      },
+    ],
+  };
+  assert.equal(scorePhotoCandidate(descMap, 'Alaska', 'polaroid'), -1);
+});
+
+test('buildSearchQueries expands abstract life goals into concrete photo subjects', () => {
+  const loanQueries = buildSearchQueries('Student Loan', 'plaque');
+  assert.ok(loanQueries.some((q) => /architecture|house|desk/i.test(q)));
+
+  const familyQueries = buildSearchQueries('Family Bonding', 'polaroid');
+  assert.ok(familyQueries.some((q) => /dinner|table|picnic/i.test(q)));
+
+  const gymQueries = buildSearchQueries('Gym & Fitness', 'bib');
+  assert.ok(gymQueries.length > 0);
 });

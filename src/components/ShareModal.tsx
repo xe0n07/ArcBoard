@@ -98,6 +98,16 @@ export function ShareModal({
     }
   }, [isOpen, initialTab]);
 
+  // Allow closing ShareModal with Escape without resetting active tab on re-renders
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   const revealDate = board.revealDate || '2027-12-31';
   const countdown = getRevealCountdown(revealDate);
   const canRevealNaturally = countdown.isRevealDay || countdown.isPastReveal;

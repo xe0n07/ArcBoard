@@ -114,6 +114,23 @@ test('8-goal layouts clear the title plaque and distribute into clean 2x4 / 4x2 
   }
 });
 
+test('9-goal default layouts form balanced 3x3 grids below the title plaque and map Alaska to ANC', () => {
+  assert.equal(generateAirportCode('Alaska'), 'ANC');
+  assert.equal(generateAirportCode('Denali Trek'), 'ANC');
+  assert.equal(generateAirportCode('Juneau Glacier'), 'JNU');
+
+  const mobile9 = generateAutoLayout(9, 'mobile');
+  const laptop9 = generateAutoLayout(9, 'laptop');
+  assert.equal(mobile9.length, 9);
+  assert.equal(laptop9.length, 9);
+  for (const pos of mobile9) {
+    assert.ok(pos.y >= 38 && pos.y <= 88, `mobile 9-pin y=${pos.y} out of safe range`);
+  }
+  for (const pos of laptop9) {
+    assert.ok(pos.y >= 44 && pos.y <= 86, `laptop 9-pin y=${pos.y} out of safe range`);
+  }
+});
+
 test('stripEphemeralImages removes browser-fetched blob/http images while keeping local assets and uploads', () => {
   const local = createGoalItem({
     title: 'Kyoto',

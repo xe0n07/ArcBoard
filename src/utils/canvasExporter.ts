@@ -1128,7 +1128,8 @@ function drawScrapbookBoard(
       const innerX = -w / 2 + pad;
       const innerY = -h / 2 + pad;
       const innerW = w - pad * 2;
-      const innerH = h - pad * 2 - Math.min(w, h) * 0.16;
+      const footerH = Math.min(w, h) * 0.2;
+      const innerH = h - pad * 2 - footerH;
       ctx.save();
       ctx.beginPath();
       ctx.rect(innerX, innerY, innerW, innerH);
@@ -1138,18 +1139,29 @@ function drawScrapbookBoard(
       ctx.fillStyle = sb.cardInk;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `700 ${Math.max(18, Math.round(Math.min(w, h) * 0.13))}px "Caveat", cursive`;
-      ctx.fillText(goal.title.slice(0, 22), 0, h / 2 - pad * 1.6, innerW);
+      ctx.font = `700 ${Math.max(18, Math.round(Math.min(w, h) * 0.12))}px "Caveat", cursive`;
+      ctx.fillText(goal.title.slice(0, 22), 0, h / 2 - footerH * 0.66 - pad * 0.35, innerW);
+      if (goal.date && board.goals.length <= 12) {
+        ctx.fillStyle = sb.cardMuted;
+        ctx.font = `600 ${Math.max(11, Math.round(Math.min(w, h) * 0.048))}px "JetBrains Mono", monospace`;
+        ctx.fillText(formatShortMonthYear(goal.date).toUpperCase(), 0, h / 2 - footerH * 0.22 - pad * 0.25, innerW);
+      }
     } else {
       ctx.fillStyle = sb.cardInk;
       const fs = Math.max(20, Math.round(Math.min(w, h) * 0.15));
       ctx.font = `700 ${fs}px "Caveat", cursive`;
-      drawWrappedText(ctx, goal.title, 0, -fs * 0.1, w * 0.8, fs * 1.08, 3);
+      drawWrappedText(ctx, goal.title, 0, -fs * 0.18, w * 0.8, fs * 1.08, 3);
       if (goal.subtitle) {
         ctx.fillStyle = sb.cardMuted;
         ctx.textAlign = 'center';
         ctx.font = `600 ${Math.max(12, Math.round(fs * 0.42))}px "JetBrains Mono", monospace`;
-        ctx.fillText(goal.subtitle.toUpperCase().slice(0, 22), 0, h * 0.34, w * 0.82);
+        ctx.fillText(goal.subtitle.toUpperCase().slice(0, 22), 0, h * 0.27, w * 0.82);
+      }
+      if (goal.date && board.goals.length <= 12) {
+        ctx.fillStyle = sb.cardMuted;
+        ctx.textAlign = 'center';
+        ctx.font = `600 ${Math.max(11, Math.round(fs * 0.38))}px "JetBrains Mono", monospace`;
+        ctx.fillText(formatShortMonthYear(goal.date).toUpperCase(), 0, h * 0.38, w * 0.82);
       }
     }
 

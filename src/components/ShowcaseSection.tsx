@@ -52,16 +52,16 @@ export function ShowcaseSection({ onUseTemplate }: ShowcaseSectionProps) {
   return (
     <section
       id="gallery"
-      className="w-full border-t border-zinc-950/12 bg-white dark:border-zinc-800 dark:bg-[#161513]"
+      className="w-full scroll-mt-16 border-t border-zinc-950/12 bg-white dark:border-zinc-800 dark:bg-[#161513]"
     >
       <div className="grid w-full border-b border-zinc-950/10 dark:border-zinc-800 lg:grid-cols-12">
-        <div className="flex items-start border-b border-zinc-950/10 px-5 py-10 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-12 xl:px-16">
+        <div className="flex items-start border-b border-zinc-950/10 px-5 py-7 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-9 xl:px-16">
           <span className="font-mono text-xs font-semibold tracking-[0.14em] text-violet-700 tabular-nums dark:text-violet-400">
             03 / STARTERS
           </span>
         </div>
 
-        <div className="flex flex-col justify-between gap-6 px-5 py-10 sm:px-8 lg:col-span-9 lg:px-12 lg:py-12 xl:flex-row xl:items-end xl:px-16">
+        <div className="flex flex-col justify-between gap-5 px-5 py-7 sm:px-8 lg:col-span-9 lg:px-12 lg:py-9 xl:flex-row xl:items-end xl:px-16">
           <div className="max-w-lg">
             <h2 className="font-display text-3xl font-extrabold leading-[1.02] tracking-[-0.03em] text-zinc-950 dark:text-[#f5f2ec] sm:text-[2.65rem]">
               Starter templates to swap in.

@@ -226,12 +226,14 @@ function SelectedCardInspector({
   note,
   onUpdate,
   onRunAutoPhoto,
+  onUploadFile,
 }: {
   goal: GoalItem;
   isFetching: boolean;
   note?: string;
   onUpdate: (patch: Partial<GoalItem>) => void;
   onRunAutoPhoto: () => void;
+  onUploadFile: (file: File | null) => void;
 }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [cutoutPreview, setCutoutPreview] = useState<string | undefined>(() =>
@@ -401,19 +403,38 @@ function SelectedCardInspector({
           </button>
         </div>
 
-        <button
-          type="button"
-          disabled={isFetching}
-          onClick={onRunAutoPhoto}
-          className="inline-flex items-center gap-1.5 border border-zinc-950/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-800 transition hover:bg-zinc-950 hover:text-white disabled:opacity-50 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
-        >
-          {isFetching ? (
-            <Loader2 className="h-3 w-3 animate-spin" />
-          ) : (
-            <Search className="h-3 w-3" />
-          )}
-          <span>{isFetching ? 'Searching...' : 'Auto photo'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <label
+            className="inline-flex cursor-pointer items-center gap-1.5 border border-zinc-950/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-800 transition hover:bg-zinc-950 hover:text-white dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
+            title="Upload your own photo (drag & drop or browse)"
+          >
+            <Upload className="h-3 w-3" />
+            <span>Upload</span>
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0] || null;
+                e.currentTarget.value = '';
+                onUploadFile(file);
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            disabled={isFetching}
+            onClick={onRunAutoPhoto}
+            className="inline-flex items-center gap-1.5 border border-zinc-950/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-800 transition hover:bg-zinc-950 hover:text-white disabled:opacity-50 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
+          >
+            {isFetching ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <Search className="h-3 w-3" />
+            )}
+            <span>{isFetching ? 'Searching...' : 'Auto photo'}</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
@@ -517,6 +538,7 @@ export function GoalEditorPanel({
   const [formError, setFormError] = useState<string | null>(null);
   const [fetchingIds, setFetchingIds] = useState<Record<string, boolean>>({});
   const [fetchNotes, setFetchNotes] = useState<Record<string, string>>({});
+  const [dragOverGoalId, setDragOverGoalId] = useState<string | null>(null);
   const seenPhotosRef = useRef<
     Record<string, { urls: string[]; titles: string[]; attempt: number }>
   >({});
@@ -616,21 +638,82 @@ export function GoalEditorPanel({
     setShowAddForm(false);
   };
 
-  const handlePhotoUpload = (goalId: string, file: File | null) => {
-    if (!file || !file.type.startsWith('image/')) return;
-    if (file.size > 5 * 1024 * 1024) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onUpdateGoal(goalId, {
-          imageUrl: reader.result,
-          isEphemeralImage: false,
-          tileKind: 'photo',
-        });
-        setFetchNotes((prev) => ({ ...prev, [goalId]: '' }));
-      }
-    };
-    reader.readAsDataURL(file);
+  const readAndOptimizeImage = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1400;
+          const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+          const targetW = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+          const targetH = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            throw new Error('Canvas unavailable');
+          }
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          const preserveAlpha = file.type === 'image/png' || file.type === 'image/webp';
+          const dataUrl = preserveAlpha
+            ? canvas.toDataURL('image/png')
+            : canvas.toDataURL('image/jpeg', 0.86);
+          resolve(dataUrl);
+        } catch (err) {
+          reject(err);
+        } finally {
+          URL.revokeObjectURL(objectUrl);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        // Fallback to raw FileReader for edge image formats
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') resolve(reader.result);
+          else reject(new Error('Could not read image'));
+        };
+        reader.onerror = () => reject(new Error('Could not read image'));
+        reader.readAsDataURL(file);
+      };
+      img.src = objectUrl;
+    });
+
+  const handlePhotoUpload = async (goalId: string, file: File | null) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setFetchNotes((prev) => ({
+        ...prev,
+        [goalId]: 'Please choose an image file (JPG, PNG, WebP, or GIF).',
+      }));
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setFetchNotes((prev) => ({
+        ...prev,
+        [goalId]: 'Image is larger than 15 MB. Try a smaller photo.',
+      }));
+      return;
+    }
+    try {
+      const optimizedDataUrl = await readAndOptimizeImage(file);
+      onUpdateGoal(goalId, {
+        imageUrl: optimizedDataUrl,
+        isEphemeralImage: false,
+        tileKind: 'photo',
+      });
+      setFetchNotes((prev) => ({
+        ...prev,
+        [goalId]: `Uploaded · ${file.name.slice(0, 28)}`,
+      }));
+    } catch {
+      setFetchNotes((prev) => ({
+        ...prev,
+        [goalId]: 'Could not process that image. Try a JPG or PNG.',
+      }));
+    }
   };
 
   return (
@@ -889,9 +972,29 @@ export function GoalEditorPanel({
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
                   <label
-                    className="relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden border border-zinc-950/15 bg-zinc-100 dark:border-zinc-700 dark:bg-[#2a2723]"
-                    title="Upload photo"
+                    className={`relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden border transition ${
+                      dragOverGoalId === goal.id
+                        ? 'scale-105 border-amber-500 bg-amber-50 ring-2 ring-amber-400 dark:bg-amber-950/40'
+                        : 'border-zinc-950/15 bg-zinc-100 hover:border-zinc-950/50 dark:border-zinc-700 dark:bg-[#2a2723] dark:hover:border-zinc-400'
+                    }`}
+                    title="Upload photo (click or drag & drop)"
                     onClick={(e) => e.stopPropagation()}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (dragOverGoalId !== goal.id) setDragOverGoalId(goal.id);
+                    }}
+                    onDragLeave={(e) => {
+                      e.stopPropagation();
+                      if (dragOverGoalId === goal.id) setDragOverGoalId(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setDragOverGoalId(null);
+                      const droppedFile = e.dataTransfer.files?.[0] || null;
+                      if (droppedFile) void handlePhotoUpload(goal.id, droppedFile);
+                    }}
                   >
                     {isFetching ? (
                       <Loader2 className="h-4 w-4 animate-spin text-zinc-700 dark:text-zinc-200" />
@@ -904,7 +1007,11 @@ export function GoalEditorPanel({
                       type="file"
                       accept="image/*"
                       className="hidden"
-                      onChange={(e) => handlePhotoUpload(goal.id, e.target.files?.[0] || null)}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] || null;
+                        e.currentTarget.value = '';
+                        void handlePhotoUpload(goal.id, file);
+                      }}
                     />
                   </label>
                   <div className="min-w-0 flex-1">
@@ -978,6 +1085,7 @@ export function GoalEditorPanel({
                   onRunAutoPhoto={() =>
                     void runBrowserImageSearch(goal.id, goal.title, goal.style, goal.imageUrl)
                   }
+                  onUploadFile={(file) => void handlePhotoUpload(goal.id, file)}
                 />
               )}
             </div>

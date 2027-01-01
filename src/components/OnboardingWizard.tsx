@@ -73,7 +73,7 @@ export function OnboardingWizard({
   const [pickedScrapbookTheme, setPickedScrapbookTheme] = useState<ScrapbookThemeId>(
     initialScrapbookTheme
   );
-  const [pickedTitle, setPickedTitle] = useState(initialTitle || 'LOCK IN');
+  const [pickedTitle, setPickedTitle] = useState(initialTitle || '2027 Goals');
   const [activeIndex, setActiveIndex] = useState(0);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
@@ -145,7 +145,9 @@ export function OnboardingWizard({
       })
     );
     onGenerateBoard({
-      title: sanitizeBoardTitle(pickedTitle) || 'LOCK IN',
+      title:
+        sanitizeBoardTitle(pickedTitle) ||
+        (pickedStyle === 'scrapbook' ? 'Travel Diaries' : '2027 Goals'),
       boardStyle: pickedStyle,
       theme: pickedTheme,
       scrapbookTheme: pickedScrapbookTheme,
@@ -156,10 +158,10 @@ export function OnboardingWizard({
   return (
     <section
       id="quick-build"
-      className="w-full border-y border-zinc-950/12 bg-white dark:border-zinc-800 dark:bg-[#161513]"
+      className="w-full scroll-mt-16 border-y border-zinc-950/12 bg-white dark:border-zinc-800 dark:bg-[#161513]"
     >
       <div className="grid w-full border-b border-zinc-950/10 dark:border-zinc-800 lg:grid-cols-12">
-        <div className="flex items-start justify-between border-b border-zinc-950/10 px-5 py-10 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-12 xl:px-16">
+        <div className="flex items-start justify-between border-b border-zinc-950/10 px-5 py-7 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-9 xl:px-16">
           <span className="font-mono text-xs font-semibold tracking-[0.14em] text-amber-700 tabular-nums dark:text-amber-400">
             01 / 02
           </span>
@@ -168,7 +170,7 @@ export function OnboardingWizard({
           </span>
         </div>
 
-        <div className="flex flex-col justify-between gap-6 px-5 py-10 sm:px-8 md:flex-row md:items-end lg:col-span-9 lg:px-12 lg:py-12 xl:px-16">
+        <div className="flex flex-col justify-between gap-5 px-5 py-7 sm:px-8 md:flex-row md:items-end lg:col-span-9 lg:px-12 lg:py-9 xl:px-16">
           <div className="max-w-2xl">
             <h2 className="font-display text-3xl font-extrabold leading-[1.02] tracking-[-0.03em] text-zinc-950 dark:text-[#f5f2ec] sm:text-[2.65rem]">
               {step === 1
@@ -287,7 +289,7 @@ export function OnboardingWizard({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-6 sm:px-8 lg:px-12 xl:px-16">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8 lg:px-12 xl:px-16">
             <div className="flex flex-wrap items-center gap-1.5">
               {GROUPS.map((g, idx) => (
                 <button
@@ -324,7 +326,19 @@ export function OnboardingWizard({
                 <button
                   key={style.id}
                   type="button"
-                  onClick={() => setPickedStyle(style.id)}
+                  onClick={() => {
+                    setPickedStyle(style.id);
+                    const upper = pickedTitle.trim().toUpperCase();
+                    const isAuto =
+                      !upper ||
+                      upper === 'LOCK IN' ||
+                      upper === '2027 GOALS' ||
+                      upper === 'TRAVEL DIARIES';
+                    if (isAuto) {
+                      if (style.id === 'scrapbook') setPickedTitle('Travel Diaries');
+                      else if (style.id === 'pinboard') setPickedTitle('2027 Goals');
+                    }
+                  }}
                   className={`flex flex-col items-start gap-1.5 p-5 text-left transition ${
                     active
                       ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
@@ -420,7 +434,7 @@ export function OnboardingWizard({
                   value={pickedTitle}
                   maxLength={32}
                   onChange={(e) => setPickedTitle(sanitizeBoardTitle(e.target.value))}
-                  placeholder="e.g. LOCK IN"
+                  placeholder={pickedStyle === 'scrapbook' ? 'e.g. Travel Diaries' : 'e.g. 2027 Goals'}
                   className="mt-2 w-full border-b-2 border-zinc-950 bg-transparent px-0 py-2 font-display text-2xl font-extrabold text-zinc-950 outline-none placeholder:text-zinc-400 dark:border-[#f5f2ec] dark:text-[#f5f2ec]"
                 />
                 <p className="mt-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
@@ -430,7 +444,7 @@ export function OnboardingWizard({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-6 sm:px-8 lg:px-12 xl:px-16">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8 lg:px-12 xl:px-16">
             <button
               type="button"
               onClick={() => setStep(1)}

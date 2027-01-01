@@ -1,4 +1,5 @@
 import { Bookmark, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import { useEffect } from 'react';
 import type { SavedPinRecord } from '../utils/savedPinsVault';
 
 interface SavedPinsDrawerProps {
@@ -46,6 +47,15 @@ export function SavedPinsDrawer({
   onRemoveSavedPin,
   onClearAllSavedPins,
 }: SavedPinsDrawerProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (

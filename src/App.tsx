@@ -74,10 +74,21 @@ const LEGACY_BOARD_STORAGE_KEY = 'arcboard_state_v2';
 const UI_MODE_KEY = 'arcboard_ui_mode_v1';
 const MAX_HISTORY = 40;
 
-const HERO_ROTATE_MS = 9000;
+const HERO_ROTATE_MS = 5000;
+
+const AUTO_DEFAULT_TITLES = new Set([
+  '',
+  'LOCK IN',
+  '2027 GOALS',
+  'TRAVEL DIARIES',
+  'MY YEAR',
+  'POSTCARDS 2027',
+  'QUIET ARC',
+  'AIR MAIL',
+]);
 
 const DEFAULT_BOARD: BoardState = {
-  title: 'LOCK IN',
+  title: '2027 Goals',
   year: '2027',
   showTitle: true,
   titleStyle: 'plate',
@@ -113,28 +124,24 @@ const HERO_SHOWCASES: Array<{ id: string; label: string; board: BoardState }> = 
   {
     id: 'scrapbook-linen',
     label: 'Scrapbook · Linen',
-    board: templateToBoard('tpl-scrapbook-travel', { scrapbookTheme: 'vintage_linen' }),
+    board: templateToBoard('tpl-scrapbook-travel', {
+      title: 'Travel Diaries',
+      scrapbookTheme: 'vintage_linen',
+    }),
   },
   {
     id: 'scrapbook-botanical',
     label: 'Scrapbook · Botanical',
-    board: templateToBoard('tpl-scrapbook-botanical', { scrapbookTheme: 'dark_botanical' }),
-  },
-  {
-    id: 'mood-wall',
-    label: 'Mood Wall',
-    board: templateToBoard('tpl-mood-wall'),
-  },
-  {
-    id: 'gallery-frame',
-    label: 'Gallery Frame',
-    board: templateToBoard('tpl-gallery-year'),
+    board: templateToBoard('tpl-scrapbook-botanical', {
+      title: 'Travel Diaries',
+      scrapbookTheme: 'dark_botanical',
+    }),
   },
   {
     id: 'scrapbook-airmail',
     label: 'Scrapbook · Air Mail',
     board: templateToBoard('tpl-scrapbook-travel', {
-      title: 'AIR MAIL',
+      title: 'Travel Diaries',
       scrapbookTheme: 'air_mail',
     }),
   },
@@ -334,7 +341,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Rotate hero preview through Pinboard, Scrapbooks, Mood Wall, and Gallery Frame every 9s
+  // Rotate hero preview through Pinboard, Scrapbooks, Mood Wall, and Gallery Frame every 5s
   useEffect(() => {
     if (isDirty || heroHovered) return;
     const timer = window.setInterval(() => {
@@ -371,11 +378,20 @@ export default function App() {
   };
 
   const setBoardStyle = (boardStyle: BoardStyleId) => {
-    commitBoard((prev) => ({
-      ...prev,
-      boardStyle,
-      scrapbookTheme: prev.scrapbookTheme || 'vintage_linen',
-    }));
+    commitBoard((prev) => {
+      const normalizedTitle = prev.title.trim().toUpperCase();
+      let nextTitle = prev.title;
+      if (AUTO_DEFAULT_TITLES.has(normalizedTitle)) {
+        if (boardStyle === 'scrapbook') nextTitle = 'Travel Diaries';
+        else if (boardStyle === 'pinboard') nextTitle = '2027 Goals';
+      }
+      return {
+        ...prev,
+        title: nextTitle,
+        boardStyle,
+        scrapbookTheme: prev.scrapbookTheme || 'vintage_linen',
+      };
+    });
     void trackEvent('theme_change', { theme: board.theme, detail: `style_${boardStyle}` });
   };
 
@@ -482,6 +498,21 @@ export default function App() {
         ),
       };
     });
+  };
+
+  const handleReorderGoals = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    commitBoard((prev) => {
+      const fromIndex = prev.goals.findIndex((g) => g.id === fromId);
+      const toIndex = prev.goals.findIndex((g) => g.id === toId);
+      if (fromIndex === -1 || toIndex === -1) return prev;
+      const nextGoals = [...prev.goals];
+      const temp = nextGoals[fromIndex];
+      nextGoals[fromIndex] = nextGoals[toIndex];
+      nextGoals[toIndex] = temp;
+      return { ...prev, goals: nextGoals };
+    });
+    showToast('Swapped tile position');
   };
 
   const handleShuffleLayout = () => {
@@ -652,7 +683,7 @@ export default function App() {
       : '';
 
   return (
-    <div className="arcboard-atmosphere min-h-screen overflow-x-hidden text-zinc-950 transition-colors dark:text-[#f5f2ec]">
+    <div className="arcboard-atmosphere min-h-screen overflow-x-clip text-zinc-950 transition-colors dark:text-[#f5f2ec]">
       <ClickBurstLayer />
 
       {/* Full-width minimalist header */}
@@ -704,8 +735,8 @@ export default function App() {
 
       <main>
         {/* Full-width Hero */}
-        <section className="yc-grid-backdrop relative w-full overflow-x-clip px-5 pb-20 pt-12 sm:px-8 lg:px-12 xl:px-16 lg:pb-24 lg:pt-14">
-          <div className="grid w-full items-center gap-12 lg:grid-cols-12 lg:gap-10">
+        <section className="yc-grid-backdrop relative w-full overflow-x-clip px-5 pb-12 pt-8 sm:px-8 lg:px-12 xl:px-16 lg:pb-14 lg:pt-10">
+          <div className="grid w-full items-center gap-10 lg:grid-cols-12 lg:gap-10">
             <div className="enter-rise max-w-2xl min-w-0 lg:col-span-5">
               <h1 className="font-display text-4xl font-extrabold leading-[0.98] tracking-[-0.04em] text-zinc-950 dark:text-[#f5f2ec] sm:text-6xl lg:text-[4.25rem]">
                 <span className="block">See the Year,</span>
@@ -737,7 +768,7 @@ export default function App() {
                   onClick={() => openShareModal('blur')}
                   className="inline-flex items-center gap-2 whitespace-nowrap border border-zinc-950/20 bg-white/85 px-5 py-3.5 text-sm font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-white dark:border-zinc-700 dark:bg-[#1e1c19] dark:text-[#f5f2ec] dark:hover:border-[#f5f2ec]"
                 >
-                  <Share2 className="h-4 w-4" />
+                  <Share2 className="share-icon-bounce h-4 w-4 text-current" />
                   <span>Share blurred</span>
                 </button>
               </div>
@@ -892,41 +923,30 @@ export default function App() {
               </div>
 
               {!isDirty && (
-                <div className="mt-3 px-1">
-                  <div className="h-[2px] w-full overflow-hidden bg-zinc-950/10 dark:bg-white/10">
-                    {!heroHovered && (
-                      <div
-                        key={heroSlideIndex}
-                        className="hero-showcase-progress h-full origin-left bg-amber-500 dark:bg-amber-400"
-                      />
-                    )}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
+                  <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Featured board styles">
+                    {HERO_SHOWCASES.map((slide, idx) => {
+                      const active = idx === heroSlideIndex;
+                      return (
+                        <button
+                          key={slide.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          aria-label={`Show ${slide.label}`}
+                          onClick={() => setHeroSlideIndex(idx)}
+                          className={`h-1.5 transition-all ${
+                            active
+                              ? 'w-6 bg-zinc-950 dark:bg-white'
+                              : 'w-2 bg-zinc-950/20 hover:bg-zinc-950/45 dark:bg-white/25 dark:hover:bg-white/55'
+                          }`}
+                        />
+                      );
+                    })}
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Featured board styles">
-                      {HERO_SHOWCASES.map((slide, idx) => {
-                        const active = idx === heroSlideIndex;
-                        return (
-                          <button
-                            key={slide.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            aria-label={`Show ${slide.label}`}
-                            onClick={() => setHeroSlideIndex(idx)}
-                            className={`h-2 transition-all ${
-                              active
-                                ? 'w-6 bg-amber-500 dark:bg-amber-400'
-                                : 'w-2 bg-zinc-950/20 hover:bg-zinc-950/45 dark:bg-white/25 dark:hover:bg-white/55'
-                            }`}
-                          />
-                        );
-                      })}
-                    </div>
-                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-700 tabular-nums dark:text-amber-300">
-                      {String(heroSlideIndex + 1).padStart(2, '0')} / {String(HERO_SHOWCASES.length).padStart(2, '0')}
-                      {heroHovered ? ' · Paused' : ''}
-                    </span>
-                  </div>
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-600 tabular-nums dark:text-zinc-400">
+                    {String(heroSlideIndex + 1).padStart(2, '0')} / {String(HERO_SHOWCASES.length).padStart(2, '0')}
+                  </span>
                 </div>
               )}
 
@@ -961,9 +981,9 @@ export default function App() {
         />
 
         {/* 02 / Interactive Vision Board Studio */}
-        <section id="studio" className="w-full bg-[#f5f5f3] dark:bg-[#131210]">
+        <section id="studio" className="w-full scroll-mt-16 bg-[#f5f5f3] dark:bg-[#131210]">
           <div className="grid w-full border-b border-zinc-950/12 dark:border-zinc-800 lg:grid-cols-12">
-            <div className="flex items-start justify-between border-b border-zinc-950/10 px-5 py-10 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-12 xl:px-16">
+            <div className="flex items-start justify-between border-b border-zinc-950/10 px-5 py-6 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-8 xl:px-16">
               <span className="font-mono text-xs font-semibold tracking-[0.14em] text-amber-600 tabular-nums dark:text-amber-400">
                 02 / STUDIO
               </span>
@@ -991,7 +1011,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex flex-col justify-between gap-5 px-5 py-10 sm:px-8 lg:col-span-9 lg:px-12 lg:py-12 xl:flex-row xl:items-end xl:px-16">
+            <div className="flex flex-col justify-between gap-4 px-5 py-6 sm:px-8 lg:col-span-9 lg:px-12 lg:py-8 xl:flex-row xl:items-end xl:px-16">
               <div>
                 <h2 className="font-display text-3xl font-extrabold leading-[1.02] tracking-[-0.03em] text-zinc-950 dark:text-[#f5f2ec] sm:text-[2.5rem]">
                   Build once. Switch styles anytime.
@@ -1127,20 +1147,20 @@ export default function App() {
             })}
           </div>
 
-          <div className="grid w-full items-stretch lg:grid-cols-12">
-            {/* Left Canvas & Exports */}
-            <div className="min-w-0 border-b border-zinc-950/12 dark:border-zinc-800 lg:col-span-7 lg:border-b-0 lg:border-r xl:col-span-8">
-              <div className="border-b border-zinc-950/10 bg-[#ecece8] p-5 dark:border-zinc-800 dark:bg-[#22201d] sm:p-8 lg:p-10">
+          <div className="grid w-full items-start lg:grid-cols-12">
+            {/* Left Canvas & Exports (sticky on desktop so preview stays visible while editing goals) */}
+            <div className="min-w-0 border-b border-zinc-950/12 dark:border-zinc-800 lg:sticky lg:top-[72px] lg:col-span-7 lg:self-start lg:border-b-0 lg:border-r xl:col-span-8">
+              <div className="border-b border-zinc-950/10 bg-[#ecece8] p-4 dark:border-zinc-800 dark:bg-[#22201d] sm:p-6 lg:p-7">
                 {studioView === 'dual' ? (
-                  <div className="grid items-end gap-6 sm:grid-cols-12">
+                  <div className="grid items-end gap-5 sm:grid-cols-12">
                     <div className="min-w-0 sm:col-span-8 lg:col-span-9">
                       <div className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
                         <Laptop className="h-3.5 w-3.5" />
                         <span>
-                          Laptop HD
+                          Landscape
                           {board.boardStyle === 'pinboard' || board.boardStyle === 'scrapbook'
                             ? ' · drag pins or title'
-                            : ' · auto layout'}
+                            : ' · drag tiles to reorder'}
                         </span>
                       </div>
                       <BoardCanvas
@@ -1156,6 +1176,7 @@ export default function App() {
                         }}
                         onUpdatePlacement={handleUpdatePlacement}
                         onUpdateTitlePosition={handleUpdateTitlePosition}
+                        onReorderGoals={handleReorderGoals}
                         onBringToFront={handleBringToFront}
                         onDeleteGoal={handleDeleteGoal}
                       />
@@ -1163,7 +1184,7 @@ export default function App() {
                     <div className="mx-auto w-full min-w-0 max-w-[215px] sm:col-span-4 lg:col-span-3 sm:max-w-none">
                       <div className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
                         <Smartphone className="h-3.5 w-3.5" />
-                        <span>Phone</span>
+                        <span>Portrait</span>
                       </div>
                       <BoardCanvas
                         board={board}
@@ -1178,6 +1199,7 @@ export default function App() {
                         }}
                         onUpdatePlacement={handleUpdatePlacement}
                         onUpdateTitlePosition={handleUpdateTitlePosition}
+                        onReorderGoals={handleReorderGoals}
                         onBringToFront={handleBringToFront}
                         onDeleteGoal={handleDeleteGoal}
                       />
@@ -1194,6 +1216,7 @@ export default function App() {
                       onSelectGoal={setSelectedGoalId}
                       onUpdatePlacement={handleUpdatePlacement}
                       onUpdateTitlePosition={handleUpdateTitlePosition}
+                      onReorderGoals={handleReorderGoals}
                       onBringToFront={handleBringToFront}
                       onDeleteGoal={handleDeleteGoal}
                     />
@@ -1208,6 +1231,7 @@ export default function App() {
                     onSelectGoal={setSelectedGoalId}
                     onUpdatePlacement={handleUpdatePlacement}
                     onUpdateTitlePosition={handleUpdateTitlePosition}
+                    onReorderGoals={handleReorderGoals}
                     onBringToFront={handleBringToFront}
                     onDeleteGoal={handleDeleteGoal}
                   />
@@ -1290,8 +1314,8 @@ export default function App() {
                     disabled={busyExport !== null}
                     className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap bg-zinc-950 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-zinc-800 disabled:opacity-60 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white sm:px-3.5"
                   >
-                    <Download className="h-3.5 w-3.5" />
-                    <span>{busyExport === 'mobile' ? 'Rendering...' : 'Phone HD'}</span>
+                    <Smartphone className="h-3.5 w-3.5" />
+                    <span>{busyExport === 'mobile' ? 'Rendering...' : 'Portrait'}</span>
                   </button>
                   <button
                     type="button"
@@ -1299,15 +1323,15 @@ export default function App() {
                     disabled={busyExport !== null}
                     className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap bg-zinc-950 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-zinc-800 disabled:opacity-60 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white sm:px-3.5"
                   >
-                    <Download className="h-3.5 w-3.5" />
-                    <span>{busyExport === 'laptop' ? 'Rendering...' : 'Laptop HD'}</span>
+                    <Laptop className="h-3.5 w-3.5" />
+                    <span>{busyExport === 'laptop' ? 'Rendering...' : 'Landscape'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => openShareModal('blur')}
                     className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap border border-zinc-950 bg-white px-3 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-zinc-950 hover:text-white dark:border-[#f5f2ec] dark:bg-transparent dark:text-[#f5f2ec] dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311] sm:px-3.5"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Share2 className="share-icon-bounce h-3.5 w-3.5 text-current" />
                     <span>Share blurred</span>
                   </button>
                   <button
@@ -1399,7 +1423,7 @@ export default function App() {
                       setIsDirty(true);
                       setBoard((prev) => ({ ...prev, title: sanitizeBoardTitle(e.target.value) }));
                     }}
-                    placeholder="e.g. LOCK IN"
+                    placeholder={board.boardStyle === 'scrapbook' ? 'e.g. Travel Diaries' : 'e.g. 2027 Goals'}
                     aria-label="Vision board title"
                     className="min-w-0 flex-1 border-b border-zinc-950/25 bg-transparent px-0 py-2 font-display text-lg font-extrabold text-zinc-950 outline-none focus:border-zinc-950 dark:border-zinc-600 dark:text-[#f5f2ec] dark:focus:border-[#f5f2ec]"
                   />
@@ -1474,13 +1498,13 @@ export default function App() {
         {/* 04 / Specs & How it works + FAQ */}
         <section id="formats" className="w-full bg-[#f5f5f3] dark:bg-[#131210]">
           <div className="grid w-full border-b border-zinc-950/12 dark:border-zinc-800 lg:grid-cols-12">
-            <div className="flex items-start border-b border-zinc-950/10 px-5 py-10 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-14 xl:px-16">
+            <div className="flex items-start border-b border-zinc-950/10 px-5 py-7 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-10 xl:px-16">
               <span className="font-mono text-xs font-semibold tracking-[0.14em] text-teal-600 tabular-nums dark:text-teal-400">
                 04 / SPECS
               </span>
             </div>
 
-            <div className="px-5 py-10 sm:px-8 lg:col-span-9 lg:px-12 lg:py-14 xl:px-16">
+            <div className="px-5 py-7 sm:px-8 lg:col-span-9 lg:px-12 lg:py-10 xl:px-16">
               <h2 className="font-display text-3xl font-extrabold leading-[1.02] tracking-[-0.03em] text-zinc-950 dark:text-[#f5f2ec] sm:text-[2.65rem]">
                 Export specs.
               </h2>
@@ -1552,13 +1576,13 @@ export default function App() {
         {/* 05 / FAQ */}
         <section id="faq" className="w-full bg-white dark:bg-[#161513]">
           <div className="grid w-full border-b border-zinc-950/12 dark:border-zinc-800 lg:grid-cols-12">
-            <div className="flex items-start border-b border-zinc-950/10 px-5 py-10 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-14 xl:px-16">
+            <div className="flex items-start border-b border-zinc-950/10 px-5 py-7 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-10 xl:px-16">
               <span className="font-mono text-xs font-semibold tracking-[0.14em] text-violet-600 tabular-nums dark:text-violet-400">
                 05 / FAQ
               </span>
             </div>
 
-            <div className="px-5 py-10 sm:px-8 lg:col-span-9 lg:px-12 lg:py-14 xl:px-16">
+            <div className="px-5 py-7 sm:px-8 lg:col-span-9 lg:px-12 lg:py-10 xl:px-16">
               <h2 className="font-display text-3xl font-extrabold leading-[1.02] tracking-[-0.03em] text-zinc-950 dark:text-[#f5f2ec] sm:text-[2.4rem]">
                 How it works &amp; questions.
               </h2>
@@ -1598,14 +1622,14 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Floating bouncy bottom-center Open studio button — hides cleanly before reaching section 01/02 */}
+      {/* Floating bouncy bottom-center Open Studio button — hides cleanly before reaching section 01/02 */}
       {showFloatingStudioCta && !toast && !isShareOpen && !isSavedPinsOpen && (
         <a
           href="#studio"
-          aria-label="Open studio"
+          aria-label="Open Studio"
           className="float-open-studio-bounce fixed bottom-6 left-1/2 z-40 inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-zinc-950/15 bg-zinc-950 px-5 py-3 text-xs font-bold text-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.45)] transition hover:bg-zinc-800 dark:border-white/20 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white"
         >
-          <span>Open studio</span>
+          <span>Open Studio</span>
           <ArrowDown className="h-3.5 w-3.5" />
         </a>
       )}

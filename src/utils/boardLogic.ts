@@ -150,6 +150,10 @@ export function generateAirportCode(title: string): string {
     BRAIES: 'VCE',
     ALPS: 'GVA',
     MADRID: 'MAD',
+    ALASKA: 'ANC',
+    ANCHORAGE: 'ANC',
+    DENALI: 'ANC',
+    JUNEAU: 'JNU',
   };
   for (const [key, code] of Object.entries(map)) {
     if (upper.includes(key)) return code;
@@ -201,10 +205,36 @@ const LAPTOP_SLOTS_8: Array<{ x: number; y: number; rotation: number; scale: num
   { x: 84.5, y: 75, rotation: -1.2, scale: 0.80 },
 ];
 
+const MOBILE_SLOTS_9: Array<{ x: number; y: number; rotation: number; scale: number }> = [
+  { x: 24, y: 40, rotation: -1.6, scale: 0.54 },
+  { x: 50, y: 40.5, rotation: 0.9, scale: 0.54 },
+  { x: 76, y: 40, rotation: 1.6, scale: 0.53 },
+  { x: 24, y: 58.5, rotation: 1.2, scale: 0.53 },
+  { x: 50, y: 59, rotation: -1.1, scale: 0.53 },
+  { x: 76, y: 58.5, rotation: 1.3, scale: 0.54 },
+  { x: 24, y: 77.5, rotation: -1.2, scale: 0.53 },
+  { x: 50, y: 78, rotation: 0.9, scale: 0.54 },
+  { x: 76, y: 77.5, rotation: -1.4, scale: 0.54 },
+];
+
+const LAPTOP_SLOTS_9: Array<{ x: number; y: number; rotation: number; scale: number }> = [
+  { x: 20, y: 44.5, rotation: -1.4, scale: 0.62 },
+  { x: 50, y: 44.5, rotation: 0.7, scale: 0.62 },
+  { x: 80, y: 44.5, rotation: 1.4, scale: 0.60 },
+  { x: 20, y: 64.5, rotation: 1.1, scale: 0.60 },
+  { x: 50, y: 64.5, rotation: -0.8, scale: 0.60 },
+  { x: 80, y: 64.5, rotation: 1.2, scale: 0.62 },
+  { x: 20, y: 83.5, rotation: -1.2, scale: 0.60 },
+  { x: 50, y: 83.5, rotation: 0.5, scale: 0.62 },
+  { x: 80, y: 83.5, rotation: -1.3, scale: 0.62 },
+];
+
 function getSlotsForCount(count: number, device: DeviceTarget) {
   if (device === 'mobile') {
+    if (count === 9) return MOBILE_SLOTS_9;
     return count > 6 ? MOBILE_SLOTS_8 : MOBILE_SLOTS_6;
   }
+  if (count === 9) return LAPTOP_SLOTS_9;
   return count > 6 ? LAPTOP_SLOTS_8 : LAPTOP_SLOTS_6;
 }
 

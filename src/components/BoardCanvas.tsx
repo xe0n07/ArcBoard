@@ -18,7 +18,7 @@ import type {
   PreviewMode,
   TitleCoords,
 } from '../types';
-import { clampPlacement } from '../utils/boardLogic';
+import { clampPlacement, formatShortMonthYear } from '../utils/boardLogic';
 import {
   computeGalleryFrameLayout,
   computeMoodWallLayout,
@@ -39,6 +39,7 @@ interface BoardCanvasProps {
   onSelectGoal?: (id: string | null) => void;
   onUpdatePlacement?: (id: string, device: DeviceTarget, next: ItemPlacement) => void;
   onUpdateTitlePosition?: (device: DeviceTarget, pos: TitleCoords) => void;
+  onReorderGoals?: (fromId: string, toId: string) => void;
   onBringToFront?: (id: string, device: DeviceTarget) => void;
   onDeleteGoal?: (id: string) => void;
   className?: string;
@@ -64,6 +65,7 @@ export function BoardCanvas({
   onSelectGoal,
   onUpdatePlacement,
   onUpdateTitlePosition,
+  onReorderGoals,
   onBringToFront,
   onDeleteGoal,
   className = '',
@@ -87,6 +89,24 @@ export function BoardCanvas({
     origY: number;
     rectWidth: number;
     rectHeight: number;
+  } | null>(null);
+  const [reorderState, setReorderState] = useState<{
+    fromId: string;
+    overId: string | null;
+    startClientX: number;
+    startClientY: number;
+    dx: number;
+    dy: number;
+    moved: boolean;
+  } | null>(null);
+  const reorderRef = useRef<{
+    fromId: string;
+    overId: string | null;
+    startClientX: number;
+    startClientY: number;
+    dx: number;
+    dy: number;
+    moved: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -165,7 +185,66 @@ export function BoardCanvas({
     });
   };
 
+  const findMosaicTargetGoalId = (clientX: number, clientY: number): string | null => {
+    if (!surfaceRef.current) return null;
+    const rect = surfaceRef.current.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const nx = (clientX - rect.left) / rect.width;
+    const ny = (clientY - rect.top) / rect.height;
+    const tiles =
+      boardStyle === 'gallery_frame'
+        ? computeGalleryFrameLayout(board.goals.length, device, previewMode).tiles
+        : boardStyle === 'mood_wall'
+        ? computeMoodWallLayout(board.goals.length, device, previewMode).tiles
+        : [];
+    const hit = tiles.find(
+      (t) => nx >= t.x && nx <= t.x + t.w && ny >= t.y && ny <= t.y + t.h
+    );
+    if (!hit) return null;
+    return board.goals[hit.goalIndex]?.id || null;
+  };
+
+  const handleMosaicPointerDown = (e: React.PointerEvent, goalId: string) => {
+    if (!interactive || !onReorderGoals) return;
+    if (boardStyle !== 'gallery_frame' && boardStyle !== 'mood_wall') return;
+    e.stopPropagation();
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      // Synthetic pointer events may not support capture
+    }
+    const next = {
+      fromId: goalId,
+      overId: goalId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      dx: 0,
+      dy: 0,
+      moved: false,
+    };
+    reorderRef.current = next;
+    setReorderState(next);
+  };
+
   const handlePointerMove = (e: React.PointerEvent) => {
+    const activeReorder = reorderRef.current;
+    if (activeReorder) {
+      const dx = e.clientX - activeReorder.startClientX;
+      const dy = e.clientY - activeReorder.startClientY;
+      const moved = activeReorder.moved || Math.hypot(dx, dy) > 6;
+      const overId = moved ? findMosaicTargetGoalId(e.clientX, e.clientY) : activeReorder.fromId;
+      if (moved) didDragRef.current = true;
+      const next = {
+        ...activeReorder,
+        dx: moved ? dx : 0,
+        dy: moved ? dy : 0,
+        moved,
+        overId,
+      };
+      reorderRef.current = next;
+      setReorderState(next);
+      return;
+    }
     if (titleDragState && onUpdateTitlePosition) {
       const dxPx = e.clientX - titleDragState.startClientX;
       const dyPx = e.clientY - titleDragState.startClientY;
@@ -201,6 +280,22 @@ export function BoardCanvas({
   };
 
   const handlePointerUp = () => {
+    const activeReorder = reorderRef.current;
+    if (activeReorder) {
+      if (activeReorder.moved && activeReorder.overId && activeReorder.overId !== activeReorder.fromId) {
+        onReorderGoals?.(activeReorder.fromId, activeReorder.overId);
+      } else {
+        onSelectGoal?.(activeReorder.fromId);
+      }
+      reorderRef.current = null;
+      setReorderState(null);
+      if (didDragRef.current) {
+        window.setTimeout(() => {
+          didDragRef.current = false;
+        }, 80);
+      }
+      return;
+    }
     setDragState(null);
     setTitleDragState(null);
     if (didDragRef.current) {
@@ -325,14 +420,21 @@ export function BoardCanvas({
           if (!goal) return null;
           const kind = resolveTileKind(goal, tile.goalIndex);
           const isSelected = interactive && selectedGoalId === goal.id;
+          const isDraggingThis = reorderState?.fromId === goal.id && reorderState.moved;
+          const isDropTarget =
+            reorderState?.moved &&
+            reorderState.overId === goal.id &&
+            reorderState.fromId !== goal.id;
           const swatch = WORD_CARD_SWATCHES[tile.goalIndex % WORD_CARD_SWATCHES.length];
           return (
             <button
               key={goal.id}
               type="button"
               disabled={!interactive}
+              onPointerDown={(e) => handleMosaicPointerDown(e, goal.id)}
               onClick={(e) => {
                 e.stopPropagation();
+                if (didDragRef.current || onReorderGoals) return;
                 onSelectGoal?.(goal.id);
               }}
               data-testid={`canvas-card-${device}-${goal.id}`}
@@ -341,12 +443,31 @@ export function BoardCanvas({
                 top: `${tile.y * 100}%`,
                 width: `${tile.w * 100}%`,
                 height: `${tile.h * 100}%`,
-                zIndex: isSelected ? 25 : 12,
+                zIndex: isDraggingThis ? 35 : isDropTarget ? 28 : isSelected ? 25 : 12,
                 backgroundColor: kind === 'photo' && goal.imageUrl ? '#181512' : swatch,
+                transform: isDraggingThis
+                  ? `translate(${reorderState.dx}px, ${reorderState.dy}px) scale(1.04)`
+                  : isDropTarget
+                  ? 'scale(0.95)'
+                  : undefined,
+                opacity: isDraggingThis ? 0.92 : undefined,
+                boxShadow: isDraggingThis ? '0 14px 28px rgba(0,0,0,0.45)' : undefined,
               }}
-              className={`pin-drop-enter absolute overflow-hidden p-0 text-left transition ${
-                isSelected ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-[#141210]' : ''
-              } ${interactive ? 'cursor-pointer' : 'pointer-events-none'}`}
+              className={`pin-drop-enter absolute overflow-hidden p-0 text-left ${
+                isDraggingThis ? 'transition-none' : 'transition'
+              } ${
+                isDropTarget
+                  ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-[#141210]'
+                  : isSelected
+                  ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-[#141210]'
+                  : ''
+              } ${
+                interactive
+                  ? onReorderGoals
+                    ? 'cursor-pin-drag touch-none'
+                    : 'cursor-pointer'
+                  : 'pointer-events-none'
+              }`}
             >
               {kind === 'photo' && goal.imageUrl ? (
                 <>
@@ -368,7 +489,7 @@ export function BoardCanvas({
                   </span>
                 </>
               ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center p-[10%] text-center text-[#231f1b]">
+                <div className="flex h-full w-full flex-col items-center justify-center p-2 text-center text-[#231f1b]">
                   <span
                     className={`font-serif italic leading-tight ${
                       kind === 'quote' ? 'line-clamp-3' : 'line-clamp-2'
@@ -459,13 +580,20 @@ export function BoardCanvas({
           const kind = resolveTileKind(goal, tile.goalIndex);
           const palette = getMoodTilePalette(tile.goalIndex);
           const isSelected = interactive && selectedGoalId === goal.id;
+          const isDraggingThis = reorderState?.fromId === goal.id && reorderState.moved;
+          const isDropTarget =
+            reorderState?.moved &&
+            reorderState.overId === goal.id &&
+            reorderState.fromId !== goal.id;
           return (
             <button
               key={goal.id}
               type="button"
               disabled={!interactive}
+              onPointerDown={(e) => handleMosaicPointerDown(e, goal.id)}
               onClick={(e) => {
                 e.stopPropagation();
+                if (didDragRef.current || onReorderGoals) return;
                 onSelectGoal?.(goal.id);
               }}
               data-testid={`canvas-card-${device}-${goal.id}`}
@@ -474,13 +602,32 @@ export function BoardCanvas({
                 top: `${tile.y * 100}%`,
                 width: `${tile.w * 100}%`,
                 height: `${tile.h * 100}%`,
-                zIndex: isSelected ? 25 : 10,
+                zIndex: isDraggingThis ? 35 : isDropTarget ? 28 : isSelected ? 25 : 10,
                 backgroundColor: palette.bg,
                 color: palette.ink,
+                transform: isDraggingThis
+                  ? `translate(${reorderState.dx}px, ${reorderState.dy}px) scale(1.04)`
+                  : isDropTarget
+                  ? 'scale(0.95)'
+                  : undefined,
+                opacity: isDraggingThis ? 0.92 : undefined,
+                boxShadow: isDraggingThis ? '0 14px 28px rgba(0,0,0,0.45)' : undefined,
               }}
-              className={`pin-drop-enter absolute overflow-hidden p-0 text-left transition ${
-                isSelected ? 'ring-2 ring-amber-400' : ''
-              } ${interactive ? 'cursor-pointer' : 'pointer-events-none'}`}
+              className={`pin-drop-enter absolute overflow-hidden p-0 text-left ${
+                isDraggingThis ? 'transition-none' : 'transition'
+              } ${
+                isDropTarget
+                  ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-[#121110]'
+                  : isSelected
+                  ? 'ring-2 ring-amber-400'
+                  : ''
+              } ${
+                interactive
+                  ? onReorderGoals
+                    ? 'cursor-pin-drag touch-none'
+                    : 'cursor-pointer'
+                  : 'pointer-events-none'
+              }`}
             >
               {kind === 'photo' && goal.imageUrl ? (
                 <>
@@ -515,7 +662,7 @@ export function BoardCanvas({
                   </span>
                 </div>
               ) : (
-                <div className="flex h-full w-full flex-col justify-between p-[10%] text-left">
+                <div className="flex h-full w-full flex-col justify-between p-2.5 text-left">
                   <span
                     className="font-serif italic leading-[1.2] line-clamp-4"
                     style={{
@@ -720,7 +867,7 @@ export function BoardCanvas({
                         }
                       />
                     </div>
-                    <div className="shrink-0 px-[6%] py-[5%] text-center" style={{ color: sbTheme.cardInk }}>
+                    <div className="shrink-0 px-2 py-1 text-center" style={{ color: sbTheme.cardInk }}>
                       <div
                         className="truncate font-bold leading-none"
                         style={{
@@ -730,15 +877,26 @@ export function BoardCanvas({
                       >
                         {goal.title}
                       </div>
+                      {goal.date && board.goals.length <= 12 && (
+                        <div
+                          className="mt-0.5 truncate font-mono uppercase tracking-[0.12em]"
+                          style={{
+                            color: sbTheme.cardMuted,
+                            fontSize: `${Math.max(3.5, Math.round(5.8 * responsiveFactor))}px`,
+                          }}
+                        >
+                          {formatShortMonthYear(goal.date)}
+                        </div>
+                      )}
                     </div>
                   </>
                 ) : (
                   <div
-                    className="flex h-full w-full flex-col items-center justify-center p-[10%] text-center"
+                    className="flex h-full w-full flex-col items-center justify-center px-2.5 py-1.5 text-center"
                     style={{ color: sbTheme.cardInk }}
                   >
                     <span
-                      className="font-bold leading-[1.08] line-clamp-3"
+                      className="font-bold leading-[1.08] line-clamp-2"
                       style={{
                         fontFamily: 'var(--font-hand)',
                         fontSize: `${Math.max(6.5, Math.round((board.goals.length > 12 ? 10 : 15) * responsiveFactor))}px`,
@@ -748,7 +906,7 @@ export function BoardCanvas({
                     </span>
                     {goal.subtitle && board.goals.length <= 12 && (
                       <span
-                        className="mt-[4%] line-clamp-2 font-mono uppercase tracking-wider"
+                        className="mt-0.5 line-clamp-1 font-mono uppercase tracking-wider"
                         style={{
                           color: sbTheme.cardMuted,
                           fontSize: `${Math.max(3.5, Math.round(5.8 * responsiveFactor))}px`,
@@ -757,18 +915,29 @@ export function BoardCanvas({
                         {goal.subtitle}
                       </span>
                     )}
+                    {goal.date && board.goals.length <= 12 && (
+                      <span
+                        className="mt-1 font-mono font-semibold uppercase tracking-[0.12em]"
+                        style={{
+                          color: sbTheme.cardMuted,
+                          fontSize: `${Math.max(3.5, Math.round(5.4 * responsiveFactor))}px`,
+                        }}
+                      >
+                        {formatShortMonthYear(goal.date)}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
 
               {goal.reached && (
                 <span
-                  className="goal-reached-stamp absolute -right-[3%] top-[4%] z-30 rounded-[2px] border bg-[#faf8f2]/95 px-1 py-[1px] font-mono font-bold uppercase tracking-wider"
+                  className="goal-reached-stamp absolute -right-[4%] top-[5%] z-30 rounded-[2px] border-[1.5px] bg-[#faf8f2]/95 px-[5px] py-[2px] font-mono font-extrabold uppercase tracking-[0.14em] shadow-sm"
                   style={{
                     borderColor: sbTheme.stampInk,
                     color: sbTheme.stampInk,
-                    fontSize: `${Math.max(3.5, Math.round(5.5 * responsiveFactor))}px`,
-                    transform: 'rotate(-8deg)',
+                    fontSize: `${Math.max(4, Math.round(6.5 * responsiveFactor))}px`,
+                    transform: 'rotate(-9deg)',
                   }}
                 >
                   Reached
