@@ -1605,10 +1605,30 @@ export default function App() {
       </main>
 
       <footer className="w-full border-t border-zinc-950/12 bg-white px-5 py-10 dark:border-zinc-800 dark:bg-[#141311] sm:px-8 lg:px-12 xl:px-16">
-        <div className="flex flex-col items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400 sm:flex-row">
-          <BrandWordmark size="sm" />
-          <p className="text-center">Vision board wallpapers for phone, laptop, print, and blurred reveals</p>
-          <p className="whitespace-nowrap">
+        <div className="flex flex-col items-center gap-5 text-xs text-zinc-500 dark:text-zinc-400 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+          <div className="sm:justify-self-start">
+            <BrandWordmark size="sm" />
+          </div>
+          <div className="flex flex-col items-center gap-3 text-center">
+            <p>Vision board wallpapers for phone, laptop, print, and blurred reveals</p>
+            <a
+              href="https://www.codehype.ai/product/arcboard?utm_source=codehype_badge"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-[65px] w-full max-w-[180px] items-center justify-center transition-opacity hover:opacity-90"
+            >
+              <img
+                src="https://www.codehype.ai/badges/arcboard.svg?variant=find-us&v=20"
+                alt="Featured on CodeHype"
+                width={180}
+                height={65}
+                loading="lazy"
+                decoding="async"
+                className="inline-block h-auto max-h-[65px] w-full max-w-[180px] border-0"
+              />
+            </a>
+          </div>
+          <p className="whitespace-nowrap sm:justify-self-end">
             Developed &amp; Designed By:{' '}
             <a
               href="https://x.com/Ujjwal733417"
