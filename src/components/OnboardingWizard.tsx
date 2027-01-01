@@ -17,20 +17,23 @@ import { useEffect, useRef, useState } from 'react';
 import {
   BOARD_STYLES,
   ONBOARDING_GOALS,
+  SCRAPBOOK_THEMES,
   THEMES,
   type OnboardingGroupId,
 } from '../data/presets';
-import type { BoardStyleId, BoardThemeId, GoalItem } from '../types';
+import type { BoardStyleId, BoardThemeId, GoalItem, ScrapbookThemeId } from '../types';
 import { createGoalItem, sanitizeBoardTitle } from '../utils/boardLogic';
 
 interface OnboardingWizardProps {
   initialTheme: BoardThemeId;
   initialBoardStyle: BoardStyleId;
+  initialScrapbookTheme?: ScrapbookThemeId;
   initialTitle: string;
   onGenerateBoard: (payload: {
     title: string;
     boardStyle: BoardStyleId;
     theme: BoardThemeId;
+    scrapbookTheme?: ScrapbookThemeId;
     goals: GoalItem[];
   }) => void;
 }
@@ -52,6 +55,7 @@ const GROUPS: Array<{
 export function OnboardingWizard({
   initialTheme,
   initialBoardStyle,
+  initialScrapbookTheme = 'vintage_linen',
   initialTitle,
   onGenerateBoard,
 }: OnboardingWizardProps) {
@@ -66,7 +70,10 @@ export function OnboardingWizard({
   ]);
   const [pickedStyle, setPickedStyle] = useState<BoardStyleId>(initialBoardStyle);
   const [pickedTheme, setPickedTheme] = useState<BoardThemeId>(initialTheme);
-  const [pickedTitle, setPickedTitle] = useState(initialTitle || '2027 Goals');
+  const [pickedScrapbookTheme, setPickedScrapbookTheme] = useState<ScrapbookThemeId>(
+    initialScrapbookTheme
+  );
+  const [pickedTitle, setPickedTitle] = useState(initialTitle || 'LOCK IN');
   const [activeIndex, setActiveIndex] = useState(0);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
@@ -138,9 +145,10 @@ export function OnboardingWizard({
       })
     );
     onGenerateBoard({
-      title: sanitizeBoardTitle(pickedTitle) || '2027 Goals',
+      title: sanitizeBoardTitle(pickedTitle) || 'LOCK IN',
       boardStyle: pickedStyle,
       theme: pickedTheme,
+      scrapbookTheme: pickedScrapbookTheme,
       goals: generatedGoals,
     });
   };
@@ -152,10 +160,10 @@ export function OnboardingWizard({
     >
       <div className="grid w-full border-b border-zinc-950/10 dark:border-zinc-800 lg:grid-cols-12">
         <div className="flex items-start justify-between border-b border-zinc-950/10 px-5 py-10 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-12 xl:px-16">
-          <span className="font-mono text-xs font-semibold tracking-[0.14em] text-zinc-500 tabular-nums dark:text-zinc-400">
+          <span className="font-mono text-xs font-semibold tracking-[0.14em] text-amber-700 tabular-nums dark:text-amber-400">
             01 / 02
           </span>
-          <span className="font-mono text-xs font-semibold text-zinc-950 tabular-nums dark:text-[#f5f2ec]">
+          <span className="font-mono text-xs font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
             {selectedIds.length} picked
           </span>
         </div>
@@ -340,39 +348,69 @@ export function OnboardingWizard({
           </div>
 
           <div className="grid border-b border-zinc-950/10 dark:border-zinc-800 lg:grid-cols-12">
-            <div className="grid grid-cols-2 divide-x divide-y divide-zinc-950/10 dark:divide-zinc-800 sm:grid-cols-4 lg:col-span-8 lg:border-r lg:border-zinc-950/10 dark:lg:border-zinc-800">
-              {THEMES.map((t) => {
-                const active = pickedTheme === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setPickedTheme(t.id)}
-                    className={`flex flex-col items-start gap-3 p-5 text-left transition ${
-                      active
-                        ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
-                        : 'bg-[#fafaf8] text-zinc-950 hover:bg-white dark:bg-[#1a1816] dark:text-[#f5f2ec] dark:hover:bg-[#22201d]'
-                    }`}
-                  >
-                    <div
-                      className={`h-14 w-full border ${
-                        active ? 'border-white/30 dark:border-black/20' : 'border-black/15 dark:border-white/15'
-                      } ${t.surfaceClass}`}
-                    />
-                    <div className="flex w-full items-center justify-between gap-2">
-                      <span className="truncate text-xs font-bold">{t.label}</span>
-                      {active && <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.8} />}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            {pickedStyle === 'scrapbook' ? (
+              <div className="grid grid-cols-2 divide-x divide-y divide-zinc-950/10 dark:divide-zinc-800 sm:grid-cols-3 lg:col-span-8 lg:border-r lg:border-zinc-950/10 dark:lg:border-zinc-800">
+                {SCRAPBOOK_THEMES.map((t) => {
+                  const active = pickedScrapbookTheme === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setPickedScrapbookTheme(t.id)}
+                      className={`flex flex-col items-start gap-3 p-5 text-left transition ${
+                        active
+                          ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
+                          : 'bg-[#fafaf8] text-zinc-950 hover:bg-white dark:bg-[#1a1816] dark:text-[#f5f2ec] dark:hover:bg-[#22201d]'
+                      }`}
+                    >
+                      <div
+                        className={`h-14 w-full border ${
+                          active ? 'border-white/30 dark:border-black/20' : 'border-black/15 dark:border-white/15'
+                        } ${t.surfaceClass}`}
+                      />
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <span className="truncate text-xs font-bold">{t.label}</span>
+                        {active && <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.8} />}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 divide-x divide-y divide-zinc-950/10 dark:divide-zinc-800 sm:grid-cols-4 lg:col-span-8 lg:border-r lg:border-zinc-950/10 dark:lg:border-zinc-800">
+                {THEMES.map((t) => {
+                  const active = pickedTheme === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setPickedTheme(t.id)}
+                      className={`flex flex-col items-start gap-3 p-5 text-left transition ${
+                        active
+                          ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
+                          : 'bg-[#fafaf8] text-zinc-950 hover:bg-white dark:bg-[#1a1816] dark:text-[#f5f2ec] dark:hover:bg-[#22201d]'
+                      }`}
+                    >
+                      <div
+                        className={`h-14 w-full border ${
+                          active ? 'border-white/30 dark:border-black/20' : 'border-black/15 dark:border-white/15'
+                        } ${t.surfaceClass}`}
+                      />
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <span className="truncate text-xs font-bold">{t.label}</span>
+                        {active && <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.8} />}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="flex flex-col justify-between bg-[#fafaf8] p-6 dark:bg-[#1a1816] sm:p-8 lg:col-span-4">
               <div>
                 <label
                   htmlFor="onboarding-board-title"
-                  className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                  className="font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-400"
                 >
                   Board title
                 </label>
@@ -382,7 +420,7 @@ export function OnboardingWizard({
                   value={pickedTitle}
                   maxLength={32}
                   onChange={(e) => setPickedTitle(sanitizeBoardTitle(e.target.value))}
-                  placeholder="e.g. 2027 Goals"
+                  placeholder="e.g. LOCK IN"
                   className="mt-2 w-full border-b-2 border-zinc-950 bg-transparent px-0 py-2 font-display text-2xl font-extrabold text-zinc-950 outline-none placeholder:text-zinc-400 dark:border-[#f5f2ec] dark:text-[#f5f2ec]"
                 />
                 <p className="mt-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">

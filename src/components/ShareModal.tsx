@@ -30,6 +30,7 @@ import {
   renderShareGraphic,
   type ShareGraphicFormat,
 } from '../utils/canvasExporter';
+import { DatePicker } from './DatePicker';
 
 export type ShareTab = 'blur' | 'ig_story' | 'x_post' | 'x_carousel';
 
@@ -419,7 +420,7 @@ export function ShareModal({
           <div className="mt-3 space-y-2.5 border border-zinc-950/12 bg-white p-3 dark:border-zinc-800 dark:bg-[#141311]">
             <div className="grid gap-3 sm:grid-cols-12">
               <div className="sm:col-span-6">
-                <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
                   Obscure style (pixels destroyed)
                 </span>
                 <div className="grid grid-cols-3 border border-zinc-950/15 dark:border-zinc-700">
@@ -439,7 +440,7 @@ export function ShareModal({
               </div>
 
               <div className="sm:col-span-3">
-                <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-400">
                   Size
                 </span>
                 <div className="grid grid-cols-3 border border-zinc-950/15 dark:border-zinc-700">
@@ -459,7 +460,7 @@ export function ShareModal({
               </div>
 
               <div className="sm:col-span-3">
-                <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-400">
                   Overlay
                 </span>
                 <button
@@ -479,16 +480,16 @@ export function ShareModal({
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-950/10 pt-3 dark:border-zinc-800">
               <div className="flex flex-wrap items-center gap-2.5">
-                <label className="inline-flex items-center gap-2 font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
+                <div className="inline-flex items-center gap-2 font-mono text-[11px] text-teal-700 dark:text-teal-400">
                   <span>Reveal date</span>
-                  <input
-                    type="date"
+                  <DatePicker
                     value={revealDate}
-                    onChange={(e) => onUpdateRevealDate(e.target.value)}
-                    className="border border-zinc-950/15 bg-transparent px-2 py-1 font-mono text-[11px] text-zinc-950 tabular-nums outline-none dark:border-zinc-700 dark:text-[#f5f2ec]"
+                    compact
+                    ariaLabel="Pick reveal date"
+                    onChange={(nextIso) => onUpdateRevealDate(nextIso)}
                   />
-                </label>
-                <span className="font-mono text-[11px] font-semibold text-emerald-800 tabular-nums dark:text-emerald-400">
+                </div>
+                <span className="font-mono text-[11px] font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
                   {countdown.label}
                 </span>
               </div>

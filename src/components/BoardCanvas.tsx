@@ -10,8 +10,14 @@ import {
   Wifi,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { THEME_MAP } from '../data/presets';
-import type { BoardState, DeviceTarget, ItemPlacement, PreviewMode } from '../types';
+import { SCRAPBOOK_THEME_MAP, THEME_MAP } from '../data/presets';
+import type {
+  BoardState,
+  DeviceTarget,
+  ItemPlacement,
+  PreviewMode,
+  TitleCoords,
+} from '../types';
 import { clampPlacement } from '../utils/boardLogic';
 import {
   computeGalleryFrameLayout,
@@ -32,13 +38,20 @@ interface BoardCanvasProps {
   selectedGoalId?: string | null;
   onSelectGoal?: (id: string | null) => void;
   onUpdatePlacement?: (id: string, device: DeviceTarget, next: ItemPlacement) => void;
+  onUpdateTitlePosition?: (device: DeviceTarget, pos: TitleCoords) => void;
   onBringToFront?: (id: string, device: DeviceTarget) => void;
   onDeleteGoal?: (id: string) => void;
   className?: string;
 }
 
-const SCRAPBOOK_PASTELS = ['#f7f3ea', '#ede7db', '#e6e9e2', '#f1e7e1', '#e8e4ec'];
 const WORD_CARD_SWATCHES = ['#f5f0e6', '#ebe4d6', '#e6e9e3', '#efe5dc', '#e9e7e2'];
+
+function clampTitleCoords(x: number, y: number): TitleCoords {
+  return {
+    x: Math.max(12, Math.min(88, x)),
+    y: Math.max(8, Math.min(88, y)),
+  };
+}
 
 export function BoardCanvas({
   board,
@@ -50,6 +63,7 @@ export function BoardCanvas({
   selectedGoalId = null,
   onSelectGoal,
   onUpdatePlacement,
+  onUpdateTitlePosition,
   onBringToFront,
   onDeleteGoal,
   className = '',
@@ -59,6 +73,14 @@ export function BoardCanvas({
   const [containerWidth, setContainerWidth] = useState(device === 'mobile' ? 292 : 640);
   const [dragState, setDragState] = useState<{
     goalId: string;
+    startClientX: number;
+    startClientY: number;
+    origX: number;
+    origY: number;
+    rectWidth: number;
+    rectHeight: number;
+  } | null>(null);
+  const [titleDragState, setTitleDragState] = useState<{
     startClientX: number;
     startClientY: number;
     origX: number;
@@ -80,6 +102,7 @@ export function BoardCanvas({
 
   const theme = THEME_MAP[board.theme];
   const boardStyle = board.boardStyle || 'pinboard';
+  const sbTheme = SCRAPBOOK_THEME_MAP[board.scrapbookTheme || 'vintage_linen'];
   const isLaptop = device === 'laptop';
   const canonicalWidth = isLaptop ? 640 : 292;
   const responsiveFactor = Math.max(0.24, Math.min(1.16, containerWidth / canonicalWidth));
@@ -88,6 +111,18 @@ export function BoardCanvas({
   const sortedGoals = [...board.goals].sort((a, b) => a[device].zIndex - b[device].zIndex);
   const displayYear = (board.year || '2027').trim().slice(0, 8);
   const titleText = board.title.trim();
+
+  const defaultTitleCoords: TitleCoords =
+    boardStyle === 'scrapbook'
+      ? {
+          x: 50,
+          y: isLaptop ? (previewMode === 'lock' ? 23.5 : 8) : previewMode === 'lock' ? 24 : 9,
+        }
+      : {
+          x: 50,
+          y: isLaptop ? (previewMode === 'lock' ? 27.5 : 8) : previewMode === 'lock' ? 25 : 8,
+        };
+  const titleCoords: TitleCoords = board.titlePosition?.[device] || defaultTitleCoords;
 
   const handlePointerDown = (e: React.PointerEvent, goalId: string) => {
     if (!interactive || boardStyle !== 'pinboard' || !surfaceRef.current) return;
@@ -108,7 +143,42 @@ export function BoardCanvas({
     });
   };
 
+  const handleTitlePointerDown = (e: React.PointerEvent) => {
+    if (
+      !interactive ||
+      !onUpdateTitlePosition ||
+      (boardStyle !== 'pinboard' && boardStyle !== 'scrapbook') ||
+      !surfaceRef.current
+    ) {
+      return;
+    }
+    e.stopPropagation();
+    const rect = surfaceRef.current.getBoundingClientRect();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setTitleDragState({
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origX: titleCoords.x,
+      origY: titleCoords.y,
+      rectWidth: rect.width,
+      rectHeight: rect.height,
+    });
+  };
+
   const handlePointerMove = (e: React.PointerEvent) => {
+    if (titleDragState && onUpdateTitlePosition) {
+      const dxPx = e.clientX - titleDragState.startClientX;
+      const dyPx = e.clientY - titleDragState.startClientY;
+      if (Math.abs(dxPx) > 3 || Math.abs(dyPx) > 3) {
+        didDragRef.current = true;
+      }
+      const nextPos = clampTitleCoords(
+        titleDragState.origX + (dxPx / titleDragState.rectWidth) * 100,
+        titleDragState.origY + (dyPx / titleDragState.rectHeight) * 100
+      );
+      onUpdateTitlePosition(device, nextPos);
+      return;
+    }
     if (!dragState || !onUpdatePlacement) return;
     const goal = board.goals.find((g) => g.id === dragState.goalId);
     if (!goal) return;
@@ -132,6 +202,7 @@ export function BoardCanvas({
 
   const handlePointerUp = () => {
     setDragState(null);
+    setTitleDragState(null);
     if (didDragRef.current) {
       window.setTimeout(() => {
         didDragRef.current = false;
@@ -157,7 +228,7 @@ export function BoardCanvas({
 
   const isLightBackdrop =
     boardStyle === 'gallery_frame' ||
-    boardStyle === 'scrapbook' ||
+    (boardStyle === 'scrapbook' && !sbTheme.isDark) ||
     (boardStyle === 'pinboard' && !theme.isDark);
 
   const clockColor = isLightBackdrop
@@ -175,8 +246,18 @@ export function BoardCanvas({
 
   const renderedPinboardTitle = showPinboardTitle ? (
     <div
-      className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-[6%]"
-      style={{ top: isLaptop ? (previewMode === 'lock' ? '26.5%' : '7%') : previewMode === 'lock' ? '24%' : '7%' }}
+      onPointerDown={handleTitlePointerDown}
+      data-testid={`board-title-${device}`}
+      title={interactive && onUpdateTitlePosition ? 'Drag title to reposition' : undefined}
+      className={`absolute z-30 flex -translate-x-1/2 -translate-y-1/2 justify-center whitespace-nowrap ${
+        interactive && onUpdateTitlePosition
+          ? 'cursor-pin-drag touch-none rounded-[4px] outline-dashed outline-1 outline-transparent transition-all hover:outline-amber-500/80 hover:outline-offset-4'
+          : 'pointer-events-none'
+      } ${titleDragState ? 'outline-dashed outline-1 outline-amber-500 outline-offset-4' : ''}`}
+      style={{
+        left: `${titleCoords.x}%`,
+        top: `${titleCoords.y}%`,
+      }}
     >
       {board.titleStyle === 'plate' ? (
         <div
@@ -482,24 +563,86 @@ export function BoardCanvas({
     const { tiles } = computeScrapbookLayout(board.goals.length, device, previewMode);
     const titleLabel = (board.showTitle && titleText ? titleText : `My ${displayYear}`).slice(0, 26);
     const cutWords = titleLabel.split(/\s+/).filter(Boolean);
-    const titleTop = isLaptop ? (previewMode === 'lock' ? '22%' : '6.5%') : previewMode === 'lock' ? '23%' : '8%';
+    const isFilm = sbTheme.id === 'film_contact';
+    const isAirMail = sbTheme.id === 'air_mail';
+    const isZine = sbTheme.id === 'midnight_zine';
 
     return (
       <>
-        {/* Cut-paper mixed-font scrapbook banner */}
+        {/* Subtle decorative film sprocket edge strips for Film Contact */}
+        {isFilm && (
+          <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-[1.6%] z-0 flex flex-col justify-around py-[4%]"
+            >
+              {Array.from({ length: isLaptop ? 8 : 11 }).map((_, idx) => (
+                <span
+                  key={idx}
+                  className="block rounded-[1px] border border-white/15 bg-black/55"
+                  style={{
+                    width: `${Math.max(4, Math.round(9 * responsiveFactor))}px`,
+                    height: `${Math.max(5, Math.round(12 * responsiveFactor))}px`,
+                  }}
+                />
+              ))}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-[1.6%] z-0 flex flex-col justify-around py-[4%]"
+            >
+              {Array.from({ length: isLaptop ? 8 : 11 }).map((_, idx) => (
+                <span
+                  key={idx}
+                  className="block rounded-[1px] border border-white/15 bg-black/55"
+                  style={{
+                    width: `${Math.max(4, Math.round(9 * responsiveFactor))}px`,
+                    height: `${Math.max(5, Math.round(12 * responsiveFactor))}px`,
+                  }}
+                />
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* Air Mail bottom edge stripe accent */}
+        {isAirMail && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[8px]"
+            style={{
+              backgroundImage:
+                'repeating-linear-gradient(-45deg, rgba(185,58,50,0.22) 0px, rgba(185,58,50,0.22) 8px, transparent 8px, transparent 16px, rgba(36,74,122,0.22) 16px, rgba(36,74,122,0.22) 24px, transparent 24px, transparent 32px)',
+            }}
+          />
+        )}
+
+        {/* Cut-paper mixed-font scrapbook banner (draggable!) */}
         <div
-          className="pointer-events-none absolute inset-x-0 z-20 flex flex-wrap items-center justify-center gap-[0.35em] px-[6%]"
-          style={{ top: titleTop }}
+          onPointerDown={handleTitlePointerDown}
+          data-testid={`board-title-${device}`}
+          title={interactive && onUpdateTitlePosition ? 'Drag title to reposition' : undefined}
+          className={`absolute z-30 flex max-w-[88%] -translate-x-1/2 -translate-y-1/2 flex-wrap items-center justify-center gap-[0.35em] ${
+            interactive && onUpdateTitlePosition
+              ? 'cursor-pin-drag touch-none rounded-[4px] outline-dashed outline-1 outline-transparent transition-all hover:outline-amber-500/80 hover:outline-offset-4'
+              : 'pointer-events-none'
+          } ${titleDragState ? 'outline-dashed outline-1 outline-amber-500 outline-offset-4' : ''}`}
+          style={{
+            left: `${titleCoords.x}%`,
+            top: `${titleCoords.y}%`,
+          }}
         >
           {cutWords.map((word, idx) => (
             <span
               key={`${word}-${idx}`}
               className={`inline-block px-[0.45em] py-[0.14em] shadow-sm ${
                 idx % 2 === 0
-                  ? 'bg-[#191614] text-[#f8f4eb] font-display font-extrabold uppercase tracking-tight'
-                  : 'bg-[#f4e9d5] text-[#231d17] font-serif italic border border-[#231d17]/15'
+                  ? 'font-display font-extrabold uppercase tracking-tight'
+                  : 'font-serif italic border border-black/15'
               }`}
               style={{
+                backgroundColor: idx % 2 === 0 ? sbTheme.bannerEvenBg : sbTheme.bannerOddBg,
+                color: idx % 2 === 0 ? sbTheme.bannerEvenInk : sbTheme.bannerOddInk,
                 fontSize: `${Math.max(6.5, Math.round((isLaptop ? 16 : 12.5) * responsiveFactor))}px`,
                 transform: `rotate(${idx % 2 === 0 ? -2 : 2}deg)`,
               }}
@@ -515,7 +658,7 @@ export function BoardCanvas({
           if (!goal) return null;
           const kind = resolveTileKind(goal, tile.goalIndex);
           const isSelected = interactive && selectedGoalId === goal.id;
-          const cardBg = SCRAPBOOK_PASTELS[tile.goalIndex % SCRAPBOOK_PASTELS.length];
+          const cardBg = sbTheme.cardBgPalette[tile.goalIndex % sbTheme.cardBgPalette.length];
           const isTorn = tile.goalIndex % 3 === 1;
           return (
             <button
@@ -535,8 +678,9 @@ export function BoardCanvas({
                 zIndex: isSelected ? 28 : tile.zIndex,
                 transform: `rotate(${tile.rotation}deg)`,
                 backgroundColor: cardBg,
+                border: isZine ? '1px solid rgba(17,16,15,0.22)' : undefined,
               }}
-              className={`pin-drop-enter absolute overflow-visible p-[1.4%] text-left shadow-[0_8px_20px_-8px_rgba(32,24,16,0.34)] transition ${
+              className={`pin-drop-enter absolute overflow-visible p-[1.4%] text-left shadow-[0_8px_20px_-8px_rgba(20,16,12,0.38)] transition ${
                 isSelected ? 'ring-2 ring-amber-500' : ''
               } ${interactive ? 'cursor-pointer' : 'pointer-events-none'}`}
             >
@@ -547,26 +691,36 @@ export function BoardCanvas({
                 style={{
                   width: '36%',
                   height: `${Math.max(4, Math.round(9 * responsiveFactor))}px`,
+                  background: sbTheme.tapeBg,
+                  border: `1px solid ${sbTheme.tapeBorder}`,
                   transform: `translateX(-50%) rotate(${tile.goalIndex % 2 === 0 ? -4 : 5}deg)`,
                 }}
               />
 
               <div
-                className={`flex h-full w-full flex-col overflow-hidden bg-[#fbfaf6] ${
-                  isTorn ? 'torn-edge' : ''
-                }`}
+                className={`flex h-full w-full flex-col overflow-hidden ${isTorn ? 'torn-edge' : ''}`}
+                style={{ backgroundColor: cardBg }}
               >
                 {kind === 'photo' && goal.imageUrl ? (
                   <>
-                    <div className="min-h-0 flex-1 overflow-hidden bg-[#e4dfd5]">
+                    <div className="min-h-0 flex-1 overflow-hidden bg-black/10">
                       <img
                         src={goal.imageUrl}
                         alt=""
                         draggable={false}
                         className="h-full w-full object-cover"
+                        style={
+                          isFilm
+                            ? { filter: 'grayscale(0.28) contrast(1.08)' }
+                            : isZine
+                            ? { filter: 'grayscale(0.65) contrast(1.16)' }
+                            : isAirMail
+                            ? { filter: 'sepia(0.12) saturate(0.92)' }
+                            : undefined
+                        }
                       />
                     </div>
-                    <div className="shrink-0 px-[6%] py-[5%] text-center text-[#1f1b17]">
+                    <div className="shrink-0 px-[6%] py-[5%] text-center" style={{ color: sbTheme.cardInk }}>
                       <div
                         className="truncate font-bold leading-none"
                         style={{
@@ -579,7 +733,10 @@ export function BoardCanvas({
                     </div>
                   </>
                 ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center p-[10%] text-center text-[#241f1a]">
+                  <div
+                    className="flex h-full w-full flex-col items-center justify-center p-[10%] text-center"
+                    style={{ color: sbTheme.cardInk }}
+                  >
                     <span
                       className="font-bold leading-[1.08] line-clamp-3"
                       style={{
@@ -591,8 +748,11 @@ export function BoardCanvas({
                     </span>
                     {goal.subtitle && board.goals.length <= 12 && (
                       <span
-                        className="mt-[4%] line-clamp-2 font-mono uppercase tracking-wider text-[#6e6457]"
-                        style={{ fontSize: `${Math.max(3.5, Math.round(5.8 * responsiveFactor))}px` }}
+                        className="mt-[4%] line-clamp-2 font-mono uppercase tracking-wider"
+                        style={{
+                          color: sbTheme.cardMuted,
+                          fontSize: `${Math.max(3.5, Math.round(5.8 * responsiveFactor))}px`,
+                        }}
                       >
                         {goal.subtitle}
                       </span>
@@ -603,8 +763,10 @@ export function BoardCanvas({
 
               {goal.reached && (
                 <span
-                  className="goal-reached-stamp absolute -right-[3%] top-[4%] z-30 rounded-[2px] border border-emerald-800 bg-[#faf8f2]/95 px-1 py-[1px] font-mono font-bold uppercase tracking-wider text-emerald-900"
+                  className="goal-reached-stamp absolute -right-[3%] top-[4%] z-30 rounded-[2px] border bg-[#faf8f2]/95 px-1 py-[1px] font-mono font-bold uppercase tracking-wider"
                   style={{
+                    borderColor: sbTheme.stampInk,
+                    color: sbTheme.stampInk,
                     fontSize: `${Math.max(3.5, Math.round(5.5 * responsiveFactor))}px`,
                     transform: 'rotate(-8deg)',
                   }}
@@ -623,7 +785,7 @@ export function BoardCanvas({
     boardStyle === 'gallery_frame'
       ? 'gallery-wall-bg'
       : boardStyle === 'scrapbook'
-      ? 'scrapbook-paper'
+      ? sbTheme.surfaceClass
       : boardStyle === 'mood_wall'
       ? 'bg-[#121110]'
       : theme.surfaceClass;
@@ -661,7 +823,7 @@ export function BoardCanvas({
       )}
 
       {/* Safe export padding guide visible only while dragging */}
-      {boardStyle === 'pinboard' && dragState && (
+      {(dragState || titleDragState) && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute z-30 border border-dashed"
@@ -670,7 +832,7 @@ export function BoardCanvas({
             right: isLaptop ? '5%' : '6%',
             top: isLaptop ? '5%' : '4.5%',
             bottom: isLaptop ? '6%' : '5.5%',
-            borderColor: theme.isDark ? 'rgba(255,255,255,0.34)' : 'rgba(24,24,27,0.28)',
+            borderColor: isLightBackdrop ? 'rgba(24,24,27,0.28)' : 'rgba(255,255,255,0.34)',
           }}
         />
       )}

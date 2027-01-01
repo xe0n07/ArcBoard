@@ -151,6 +151,7 @@ export function isEphemeralImageUrl(url?: string): boolean {
 async function fetchWikiCandidates(
   query: string,
   style: CardStyleId | undefined,
+  offset: number,
   signal?: AbortSignal
 ): Promise<Array<{ page: WikiPage; score: number }>> {
   const apiUrl = new URL('https://commons.wikimedia.org/w/api.php');
@@ -158,7 +159,10 @@ async function fetchWikiCandidates(
   apiUrl.searchParams.set('action', 'query');
   apiUrl.searchParams.set('generator', 'search');
   apiUrl.searchParams.set('gsrnamespace', '6');
-  apiUrl.searchParams.set('gsrlimit', '16');
+  apiUrl.searchParams.set('gsrlimit', '24');
+  if (offset > 0) {
+    apiUrl.searchParams.set('gsroffset', String(offset));
+  }
   apiUrl.searchParams.set('gsrsearch', `${query} filetype:bitmap`);
   apiUrl.searchParams.set('prop', 'imageinfo');
   apiUrl.searchParams.set('iiprop', 'url|mime|size');
@@ -178,44 +182,88 @@ async function fetchWikiCandidates(
     .sort((a, b) => b.score - a.score);
 }
 
+export interface SearchPinPhotoOptions {
+  style?: CardStyleId;
+  excludeUrls?: string[];
+  excludeTitles?: string[];
+  attempt?: number;
+  signal?: AbortSignal;
+}
+
 export async function searchPinPhoto(
   goalTitle: string,
-  styleOrSignal?: CardStyleId | AbortSignal,
+  styleOrSignalOrOpts?: CardStyleId | AbortSignal | SearchPinPhotoOptions,
   maybeSignal?: AbortSignal
 ): Promise<ImageSearchResult | null> {
   if (typeof window === 'undefined' || typeof fetch === 'undefined') return null;
 
-  const style = typeof styleOrSignal === 'string' ? styleOrSignal : undefined;
-  const signal = typeof styleOrSignal === 'string' ? maybeSignal : styleOrSignal;
+  let style: CardStyleId | undefined;
+  let signal: AbortSignal | undefined;
+  let excludeUrls: Set<string>;
+  let excludeTitles: Set<string>;
+  let attempt = 0;
+
+  if (typeof styleOrSignalOrOpts === 'string') {
+    style = styleOrSignalOrOpts;
+    signal = maybeSignal;
+    excludeUrls = new Set();
+    excludeTitles = new Set();
+  } else if (styleOrSignalOrOpts && 'aborted' in styleOrSignalOrOpts) {
+    signal = styleOrSignalOrOpts;
+    excludeUrls = new Set();
+    excludeTitles = new Set();
+  } else if (styleOrSignalOrOpts) {
+    style = styleOrSignalOrOpts.style;
+    signal = styleOrSignalOrOpts.signal;
+    excludeUrls = new Set(styleOrSignalOrOpts.excludeUrls || []);
+    excludeTitles = new Set(
+      (styleOrSignalOrOpts.excludeTitles || []).map((t) => t.trim().toLowerCase())
+    );
+    attempt = styleOrSignalOrOpts.attempt || 0;
+  } else {
+    excludeUrls = new Set();
+    excludeTitles = new Set();
+  }
 
   const queries = buildSearchQueries(goalTitle, style);
   if (queries.length === 0) return null;
 
-  const triedUrls = new Set<string>();
+  // Rotate query order slightly across repeated Auto Photo clicks for fresh variety
+  const rotatedQueries =
+    attempt > 0 && queries.length > 1
+      ? queries.map((_, i) => queries[(i + attempt) % queries.length])
+      : queries;
 
-  for (const query of queries) {
-    if (signal?.aborted) return null;
-    const ranked = await fetchWikiCandidates(query, style, signal);
-    for (const candidate of ranked.slice(0, 4)) {
-      const info = candidate.page.imageinfo?.[0];
-      const imageUrl = info?.thumburl || info?.url;
-      if (!imageUrl || triedUrls.has(imageUrl)) continue;
-      triedUrls.add(imageUrl);
+  const triedUrls = new Set<string>(excludeUrls);
+  const offsets = attempt > 2 ? [Math.min(48, (attempt - 1) * 12), 0] : [0, 24];
 
-      try {
-        const imgRes = await fetch(imageUrl, { signal, mode: 'cors' });
-        if (!imgRes.ok) continue;
-        const blob = await imgRes.blob();
-        if (!blob.type.startsWith('image/')) continue;
-        const objectUrl = URL.createObjectURL(blob);
-        return {
-          objectUrl,
-          sourceTitle: (candidate.page.title || query)
-            .replace(/^File:/i, '')
-            .replace(/\.[^.]+$/, ''),
-        };
-      } catch {
-        if (signal?.aborted) return null;
+  for (const offset of offsets) {
+    for (const query of rotatedQueries) {
+      if (signal?.aborted) return null;
+      const ranked = await fetchWikiCandidates(query, style, offset, signal);
+      for (const candidate of ranked.slice(0, 14)) {
+        const info = candidate.page.imageinfo?.[0];
+        const imageUrl = info?.thumburl || info?.url;
+        const cleanTitle = (candidate.page.title || query)
+          .replace(/^File:/i, '')
+          .replace(/\.[^.]+$/, '');
+        if (!imageUrl || triedUrls.has(imageUrl)) continue;
+        if (excludeTitles.has(cleanTitle.trim().toLowerCase())) continue;
+        triedUrls.add(imageUrl);
+
+        try {
+          const imgRes = await fetch(imageUrl, { signal, mode: 'cors' });
+          if (!imgRes.ok) continue;
+          const blob = await imgRes.blob();
+          if (!blob.type.startsWith('image/')) continue;
+          const objectUrl = URL.createObjectURL(blob);
+          return {
+            objectUrl,
+            sourceTitle: cleanTitle,
+          };
+        } catch {
+          if (signal?.aborted) return null;
+        }
       }
     }
   }

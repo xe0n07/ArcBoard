@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { NOTE_TINTS, PIN_COLORS, THEME_MAP } from '../data/presets';
+import { NOTE_TINTS, PIN_COLORS, SCRAPBOOK_THEME_MAP, THEME_MAP } from '../data/presets';
 import type { BoardState, BoardThemeId, DeviceTarget, GoalItem, PinColor } from '../types';
 import {
   formatBadgeDate,
@@ -310,8 +310,13 @@ function drawBoardTitle(
   const title = board.title.trim();
   if (!board.showTitle || !title) return;
 
-  const cx = width / 2;
-  const cy = device === 'mobile' ? height * 0.235 : height * 0.21;
+  const customPos = board.titlePosition?.[device];
+  const cx = customPos ? (customPos.x / 100) * width : width / 2;
+  const cy = customPos
+    ? (customPos.y / 100) * height
+    : device === 'mobile'
+    ? height * 0.25
+    : height * 0.275;
   const baseSize = device === 'mobile' ? Math.round(width * 0.044) : Math.round(height * 0.035);
 
   ctx.save();
@@ -956,14 +961,20 @@ function drawScrapbookBoard(
   ctx: CanvasRenderingContext2D,
   board: BoardState,
   imgMap: Map<string, HTMLImageElement | null>,
+  cutoutMap: Map<string, HTMLImageElement | null>,
   width: number,
   height: number,
   device: DeviceTarget
 ) {
-  // Warm cream craft paper background with subtle grain
-  ctx.fillStyle = '#f2ece1';
+  const sb = SCRAPBOOK_THEME_MAP[board.scrapbookTheme || 'vintage_linen'];
+  const isFilm = sb.id === 'film_contact';
+  const isAirMail = sb.id === 'air_mail';
+  const isZine = sb.id === 'midnight_zine';
+
+  // Theme-matched craft paper background with subtle grain
+  ctx.fillStyle = sb.paperBg;
   ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = 'rgba(84,68,48,0.035)';
+  ctx.fillStyle = sb.paperGrain;
   const step = Math.max(16, Math.round(Math.min(width, height) / 70));
   for (let y = 0; y < height; y += step) {
     for (let x = 0; x < width; x += step) {
@@ -974,11 +985,70 @@ function drawScrapbookBoard(
     }
   }
 
-  // Cut-paper title banner
+  // Decorative film sprocket holes for Film Contact theme
+  if (isFilm) {
+    const holeCount = device === 'mobile' ? 11 : 8;
+    const hw = Math.round(width * 0.016);
+    const hh = Math.round(height * 0.024);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < holeCount; i++) {
+      const hy = ((i + 0.5) / holeCount) * height - hh / 2;
+      drawRoundedRect(ctx, width * 0.016, hy, hw, hh, 4);
+      ctx.fill();
+      ctx.stroke();
+      drawRoundedRect(ctx, width - width * 0.016 - hw, hy, hw, hh, 4);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // Air Mail diagonal red/blue stripes along top and bottom borders
+  if (isAirMail) {
+    const stripeH = Math.round(Math.min(width, height) * 0.014);
+    const stripeW = stripeH * 2;
+    const drawEdgeStripes = (yPos: number) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, yPos, width, stripeH);
+      ctx.clip();
+      for (let x = -stripeH; x < width + stripeW; x += stripeW * 2) {
+        ctx.fillStyle = 'rgba(185, 58, 50, 0.28)';
+        ctx.beginPath();
+        ctx.moveTo(x, yPos + stripeH);
+        ctx.lineTo(x + stripeH, yPos);
+        ctx.lineTo(x + stripeH + stripeW * 0.5, yPos);
+        ctx.lineTo(x + stripeW * 0.5, yPos + stripeH);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(36, 74, 122, 0.28)';
+        ctx.beginPath();
+        ctx.moveTo(x + stripeW, yPos + stripeH);
+        ctx.lineTo(x + stripeW + stripeH, yPos);
+        ctx.lineTo(x + stripeW + stripeH + stripeW * 0.5, yPos);
+        ctx.lineTo(x + stripeW + stripeW * 0.5, yPos + stripeH);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+    drawEdgeStripes(0);
+    drawEdgeStripes(height - stripeH);
+  }
+
+  // Cut-paper title banner (honors user drag position)
   const yearText = (board.year || '2027').trim().slice(0, 8);
   const titleLabel = (board.showTitle && board.title.trim() ? board.title.trim() : `My ${yearText}`).slice(0, 26);
   const words = titleLabel.split(/\s+/).filter(Boolean);
-  const bannerY = device === 'mobile' ? height * 0.245 : height * 0.245;
+  const customPos = board.titlePosition?.[device];
+  const bannerX = customPos ? (customPos.x / 100) * width : width / 2;
+  const bannerY = customPos
+    ? (customPos.y / 100) * height
+    : device === 'mobile'
+    ? height * 0.24
+    : height * 0.235;
   const wordSize = device === 'mobile' ? Math.round(width * 0.048) : Math.round(height * 0.042);
 
   let totalW = 0;
@@ -991,21 +1061,21 @@ function drawScrapbookBoard(
     totalW += ww + wordSize * 0.35;
     return ww;
   });
-  let cursorX = width / 2 - (totalW - wordSize * 0.35) / 2;
+  let cursorX = bannerX - (totalW - wordSize * 0.35) / 2;
   words.forEach((word, idx) => {
     const ww = wordWidths[idx];
     const wh = wordSize * 1.48;
     ctx.save();
     ctx.translate(cursorX + ww / 2, bannerY);
     ctx.rotate(((idx % 2 === 0 ? -2.2 : 2.2) * Math.PI) / 180);
-    ctx.shadowColor = 'rgba(0,0,0,0.16)';
-    ctx.shadowBlur = 10;
-    ctx.fillStyle = idx % 2 === 0 ? '#191614' : '#f4e9d5';
+    ctx.shadowColor = 'rgba(0,0,0,0.22)';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = idx % 2 === 0 ? sb.bannerEvenBg : sb.bannerOddBg;
     ctx.fillRect(-ww / 2, -wh / 2, ww, wh);
     ctx.shadowColor = 'transparent';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = idx % 2 === 0 ? '#f8f4eb' : '#231d17';
+    ctx.fillStyle = idx % 2 === 0 ? sb.bannerEvenInk : sb.bannerOddInk;
     ctx.font =
       idx % 2 === 0
         ? `800 ${wordSize}px "Bricolage Grotesque", sans-serif`
@@ -1025,18 +1095,21 @@ function drawScrapbookBoard(
     const cx = (tile.x + tile.w / 2) * width;
     const cy = (tile.y + tile.h / 2) * height;
     const kind = resolveTileKind(goal, tile.goalIndex);
-    const img = goal.imageUrl ? imgMap.get(goal.imageUrl) || null : null;
+    const wantsCutout = goal.style === 'cutout' || goal.cutoutMode === 'cutout';
+    const img = goal.imageUrl
+      ? (wantsCutout ? cutoutMap.get(goal.imageUrl) : null) || imgMap.get(goal.imageUrl) || null
+      : null;
     const pad = Math.min(w, h) * 0.055;
     const isTorn = tile.goalIndex % 3 === 1;
 
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate((tile.rotation * Math.PI) / 180);
-    ctx.shadowColor = 'rgba(32,24,16,0.28)';
-    ctx.shadowBlur = 22;
-    ctx.shadowOffsetY = 8;
+    ctx.shadowColor = 'rgba(20,16,12,0.34)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 9;
 
-    ctx.fillStyle = SCRAPBOOK_CARDS[tile.goalIndex % SCRAPBOOK_CARDS.length];
+    ctx.fillStyle = sb.cardBgPalette[tile.goalIndex % sb.cardBgPalette.length];
     if (isTorn) {
       drawTornPolygon(ctx, -w / 2, -h / 2, w, h, tile.goalIndex * 7.3);
       ctx.fill();
@@ -1044,6 +1117,12 @@ function drawScrapbookBoard(
       ctx.fillRect(-w / 2, -h / 2, w, h);
     }
     ctx.shadowColor = 'transparent';
+
+    if (isZine) {
+      ctx.strokeStyle = 'rgba(17,16,15,0.22)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-w / 2, -h / 2, w, h);
+    }
 
     if (kind === 'photo' && img) {
       const innerX = -w / 2 + pad;
@@ -1056,18 +1135,18 @@ function drawScrapbookBoard(
       ctx.clip();
       drawImageCover(ctx, img, innerX, innerY, innerW, innerH);
       ctx.restore();
-      ctx.fillStyle = '#1f1b17';
+      ctx.fillStyle = sb.cardInk;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = `700 ${Math.max(18, Math.round(Math.min(w, h) * 0.13))}px "Caveat", cursive`;
       ctx.fillText(goal.title.slice(0, 22), 0, h / 2 - pad * 1.6, innerW);
     } else {
-      ctx.fillStyle = '#241f1a';
+      ctx.fillStyle = sb.cardInk;
       const fs = Math.max(20, Math.round(Math.min(w, h) * 0.15));
       ctx.font = `700 ${fs}px "Caveat", cursive`;
       drawWrappedText(ctx, goal.title, 0, -fs * 0.1, w * 0.8, fs * 1.08, 3);
       if (goal.subtitle) {
-        ctx.fillStyle = '#6e6457';
+        ctx.fillStyle = sb.cardMuted;
         ctx.textAlign = 'center';
         ctx.font = `600 ${Math.max(12, Math.round(fs * 0.42))}px "JetBrains Mono", monospace`;
         ctx.fillText(goal.subtitle.toUpperCase().slice(0, 22), 0, h * 0.34, w * 0.82);
@@ -1077,9 +1156,9 @@ function drawScrapbookBoard(
     // Translucent masking tape strip
     ctx.save();
     ctx.rotate(((tile.goalIndex % 2 === 0 ? -4 : 5) * Math.PI) / 180);
-    ctx.fillStyle = 'rgba(232, 222, 198, 0.82)';
-    ctx.strokeStyle = 'rgba(130, 114, 92, 0.25)';
-    ctx.lineWidth = 1;
+    ctx.fillStyle = sb.tapeBg;
+    ctx.strokeStyle = sb.tapeBorder;
+    ctx.lineWidth = 1.5;
     const tw = w * 0.34;
     const th = Math.max(14, Math.min(w, h) * 0.09);
     ctx.fillRect(-tw / 2, -h / 2 - th * 0.45, tw, th);
@@ -1144,7 +1223,7 @@ export async function renderBoardCanvas(
     return canvas;
   }
   if (boardStyle === 'scrapbook') {
-    drawScrapbookBoard(ctx, board, imgMap, width, height, device);
+    drawScrapbookBoard(ctx, board, imgMap, cutoutMap, width, height, device);
     return canvas;
   }
 

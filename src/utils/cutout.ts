@@ -315,7 +315,7 @@ function drawRoundedDieCutFallback(
   const scale = Math.min(1, (maxDim - borderPx * 2) / Math.max(img.naturalWidth, img.naturalHeight, 1));
   const dw = Math.max(40, Math.round(img.naturalWidth * scale));
   const dh = Math.max(40, Math.round(img.naturalHeight * scale));
-  const pad = borderPx + 6;
+  const pad = borderPx + 8;
 
   const canvas = document.createElement('canvas');
   canvas.width = dw + pad * 2;
@@ -323,28 +323,80 @@ function drawRoundedDieCutFallback(
   const ctx = canvas.getContext('2d');
   if (!ctx) return img.src;
 
-  const radius = Math.max(12, Math.round(Math.min(dw, dh) * 0.14));
+  // Deterministic organic hand-cut contour around the subject so fallback cutouts still look tactile & artistic.
+  const traceOrganicContour = (x: number, y: number, w: number, h: number, expand: number) => {
+    const ox = x - expand;
+    const oy = y - expand;
+    const ow = w + expand * 2;
+    const oh = h + expand * 2;
+    const r = Math.max(14, Math.min(ow, oh) * 0.16);
+    const seed = (img.naturalWidth * 7 + img.naturalHeight * 13) % 97;
+    const wobble = (t: number) => Math.sin(seed + t * 5.3) * 1.4 + Math.cos(seed * 0.5 + t * 11.1) * 0.9;
 
-  const traceRect = (x: number, y: number, w: number, h: number, r: number) => {
-    const cr = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
-    ctx.moveTo(x + cr, y);
-    ctx.arcTo(x + w, y, x + w, y + h, cr);
-    ctx.arcTo(x + w, y + h, x, y + h, cr);
-    ctx.arcTo(x, y + h, x, y, cr);
-    ctx.arcTo(x, y, x + w, y, cr);
+    const steps = 10;
+    ctx.moveTo(ox + r, oy + wobble(0));
+    for (let i = 1; i <= steps; i++) {
+      const f = i / steps;
+      ctx.lineTo(ox + r + (ow - 2 * r) * f, oy + wobble(f * 3));
+    }
+    ctx.quadraticCurveTo(ox + ow, oy, ox + ow + wobble(3.5), oy + r);
+    for (let i = 1; i <= steps; i++) {
+      const f = i / steps;
+      ctx.lineTo(ox + ow + wobble(4 + f * 3), oy + r + (oh - 2 * r) * f);
+    }
+    ctx.quadraticCurveTo(ox + ow, oy + oh, ox + ow - r, oy + oh + wobble(7.5));
+    for (let i = 1; i <= steps; i++) {
+      const f = i / steps;
+      ctx.lineTo(ox + ow - r - (ow - 2 * r) * f, oy + oh + wobble(8 + f * 3));
+    }
+    ctx.quadraticCurveTo(ox, oy + oh, ox + wobble(11.5), oy + oh - r);
+    for (let i = 1; i <= steps; i++) {
+      const f = i / steps;
+      ctx.lineTo(ox + wobble(12 + f * 3), oy + oh - r - (oh - 2 * r) * f);
+    }
+    ctx.quadraticCurveTo(ox, oy, ox + r, oy + wobble(0));
     ctx.closePath();
   };
 
-  // White vinyl sticker outline around the rounded crop.
-  ctx.fillStyle = '#fcfbf8';
-  traceRect(pad - borderPx, pad - borderPx, dw + borderPx * 2, dh + borderPx * 2, radius + borderPx);
-  ctx.fill();
-
+  // Faint cardstock outer edge line for realistic die-cut vinyl thickness
   ctx.save();
-  traceRect(pad, pad, dw, dh, radius);
+  traceOrganicContour(pad, pad, dw, dh, borderPx + 1.2);
+  ctx.fillStyle = 'rgba(180, 170, 154, 0.45)';
+  ctx.fill();
+  ctx.restore();
+
+  // Thick warm-ivory die-cut vinyl body
+  ctx.save();
+  traceOrganicContour(pad, pad, dw, dh, borderPx);
+  const paperGrad = ctx.createLinearGradient(0, pad - borderPx, 0, pad + dh + borderPx);
+  paperGrad.addColorStop(0, '#fffefb');
+  paperGrad.addColorStop(1, '#f4efe4');
+  ctx.fillStyle = paperGrad;
+  ctx.fill();
+  ctx.restore();
+
+  // Clip photo slightly inside the vinyl edge with subtle corner curve
+  ctx.save();
+  traceOrganicContour(pad, pad, dw, dh, 0);
   ctx.clip();
   ctx.drawImage(img, pad, pad, dw, dh);
+
+  // Subtle top-left satin sticker sheen
+  const sheen = ctx.createLinearGradient(pad, pad, pad + dw * 0.85, pad + dh * 0.85);
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+  sheen.addColorStop(0.32, 'rgba(255, 255, 255, 0.02)');
+  sheen.addColorStop(1, 'rgba(24, 20, 16, 0.06)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(pad, pad, dw, dh);
+  ctx.restore();
+
+  // Crisp micro inner hairline so photo seats physically onto the vinyl backing
+  ctx.save();
+  traceOrganicContour(pad, pad, dw, dh, 0);
+  ctx.strokeStyle = 'rgba(24, 20, 16, 0.12)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
   ctx.restore();
 
   return canvas.toDataURL('image/png');
@@ -369,8 +421,8 @@ export async function generateCutoutStickerDataUrl(
   const promise = (async () => {
     try {
       const img = await loadImageElement(imageUrl);
-      const maxWorkDim = 360;
-      const borderPx = 12;
+      const maxWorkDim = 380;
+      const borderPx = 13;
 
       const scale = Math.min(
         1,
@@ -395,35 +447,55 @@ export async function generateCutoutStickerDataUrl(
 
       const result = computeCutoutMask(imageData.data, w, h, options);
       if (result.usedFallback) {
-        const fallbackUrl = drawRoundedDieCutFallback(img, 420, 12);
+        const fallbackUrl = drawRoundedDieCutFallback(img, 440, 12);
         cutoutCache.set(imageUrl, fallbackUrl);
         return fallbackUrl;
       }
 
-      for (let i = 0; i < result.mask.length; i++) {
-        imageData.data[i * 4 + 3] = Math.min(imageData.data[i * 4 + 3], result.mask[i]);
+      // Erode isolated single-pixel halo speckles for cleaner magazine-cut edges
+      const cleaned = new Uint8Array(result.mask);
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = y * w + x;
+          if (result.mask[i] > 180) {
+            const neighbors =
+              (result.mask[i - 1] > 80 ? 1 : 0) +
+              (result.mask[i + 1] > 80 ? 1 : 0) +
+              (result.mask[i - w] > 80 ? 1 : 0) +
+              (result.mask[i + w] > 80 ? 1 : 0);
+            if (neighbors <= 1) cleaned[i] = 0;
+          }
+        }
+      }
+
+      for (let i = 0; i < cleaned.length; i++) {
+        imageData.data[i * 4 + 3] = Math.min(imageData.data[i * 4 + 3], cleaned[i]);
       }
       workCtx.putImageData(imageData, 0, 0);
 
-      const bounds = findMaskBounds(result.mask, w, h);
+      const bounds = findMaskBounds(cleaned, w, h);
       const cropW = Math.max(16, bounds.maxX - bounds.minX + 1);
       const cropH = Math.max(16, bounds.maxY - bounds.minY + 1);
 
-      // Build white silhouette copy for die-cut vinyl border.
-      const pad = borderPx + 6;
+      const pad = borderPx + 8;
       const outW = cropW + pad * 2;
       const outH = cropH + pad * 2;
 
-      const silhouetteCanvas = document.createElement('canvas');
-      silhouetteCanvas.width = outW;
-      silhouetteCanvas.height = outH;
-      const silCtx = silhouetteCanvas.getContext('2d');
-      if (!silCtx) return null;
+      const buildSil = (fillStyle: string) => {
+        const c = document.createElement('canvas');
+        c.width = outW;
+        c.height = outH;
+        const cctx = c.getContext('2d');
+        if (!cctx) return c;
+        cctx.drawImage(workCanvas, bounds.minX, bounds.minY, cropW, cropH, pad, pad, cropW, cropH);
+        cctx.globalCompositeOperation = 'source-in';
+        cctx.fillStyle = fillStyle;
+        cctx.fillRect(0, 0, outW, outH);
+        return c;
+      };
 
-      silCtx.drawImage(workCanvas, bounds.minX, bounds.minY, cropW, cropH, pad, pad, cropW, cropH);
-      silCtx.globalCompositeOperation = 'source-in';
-      silCtx.fillStyle = '#fcfbf8';
-      silCtx.fillRect(0, 0, outW, outH);
+      const edgeTintCanvas = buildSil('rgba(168, 158, 142, 0.55)');
+      const silhouetteCanvas = buildSil('#fdfbf6');
 
       const outCanvas = document.createElement('canvas');
       outCanvas.width = outW;
@@ -431,9 +503,19 @@ export async function generateCutoutStickerDataUrl(
       const outCtx = outCanvas.getContext('2d');
       if (!outCtx) return null;
 
-      // Stamp white silhouette in a tight ring to form a crisp die-cut sticker outline.
-      const rings = 16;
-      for (const r of [borderPx, borderPx * 0.58]) {
+      // Subtle paper thickness bevel ring around outer die-cut contour
+      const rings = 20;
+      for (let i = 0; i < rings; i++) {
+        const angle = (i / rings) * Math.PI * 2;
+        outCtx.drawImage(
+          edgeTintCanvas,
+          Math.cos(angle) * (borderPx + 1.15),
+          Math.sin(angle) * (borderPx + 1.15)
+        );
+      }
+
+      // Smooth multi-ring warm-ivory vinyl sticker border
+      for (const r of [borderPx, borderPx * 0.72, borderPx * 0.42]) {
         for (let i = 0; i < rings; i++) {
           const angle = (i / rings) * Math.PI * 2;
           outCtx.drawImage(
@@ -445,7 +527,7 @@ export async function generateCutoutStickerDataUrl(
       }
       outCtx.drawImage(silhouetteCanvas, 0, 0);
 
-      // Composite crisp subject on top.
+      // Composite crisp subject on top with gentle vintage print sheen
       outCtx.drawImage(workCanvas, bounds.minX, bounds.minY, cropW, cropH, pad, pad, cropW, cropH);
 
       const dataUrl = outCanvas.toDataURL('image/png');

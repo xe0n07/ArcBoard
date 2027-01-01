@@ -10,9 +10,9 @@ import {
   Laptop,
   Layers,
   LayoutGrid,
-  Lock,
   Moon,
   Redo2,
+  RotateCcw,
   Share2,
   Shuffle,
   Smartphone,
@@ -20,10 +20,7 @@ import {
   Sun,
   Type,
   Undo2,
-  User as UserIcon,
-  LogOut,
 } from 'lucide-react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BlurredPreviewTeaser } from './components/BlurredPreviewTeaser';
 import { BoardCanvas } from './components/BoardCanvas';
@@ -31,19 +28,19 @@ import { ClickBurstLayer } from './components/ClickBurstLayer';
 import { GoalEditorPanel } from './components/GoalEditorPanel';
 import { NewYearTicker } from './components/NewYearTicker';
 import { OnboardingWizard } from './components/OnboardingWizard';
-import { PaywallModal, type CheckoutConfigResponse } from './components/PaywallModal';
-import { PricingSection } from './components/PricingSection';
 import { SavedPinsDrawer } from './components/SavedPinsDrawer';
 import { ShareModal, type ShareTab } from './components/ShareModal';
 import { ShowcaseSection } from './components/ShowcaseSection';
-import { BOARD_STYLES, DEFAULT_GOALS, THEMES, THEME_MAP } from './data/presets';
-import { trackEvent } from './lib/analytics';
 import {
-  auth,
-  signInWithGoogle,
-  signOutUser,
-  syncUserProfile,
-} from './lib/firebase';
+  BOARD_STYLES,
+  DEFAULT_GOALS,
+  SCRAPBOOK_THEMES,
+  SCRAPBOOK_THEME_MAP,
+  SHOWCASE_TEMPLATES,
+  THEMES,
+  THEME_MAP,
+} from './data/presets';
+import { trackEvent } from './lib/analytics';
 import type {
   BoardState,
   BoardStyleId,
@@ -52,8 +49,10 @@ import type {
   GoalItem,
   ItemPlacement,
   PreviewMode,
+  ScrapbookThemeId,
   ShowcaseTemplate,
   StudioViewMode,
+  TitleCoords,
 } from './types';
 import { applyAutoLayout, sanitizeBoardTitle } from './utils/boardLogic';
 import {
@@ -62,18 +61,6 @@ import {
   downloadWallpaper,
 } from './utils/canvasExporter';
 import { CURSOR_CSS_VARS } from './utils/cursorAssets';
-import {
-  ALL_ACCESS_PRICE_USD,
-  DEFAULT_ENTITLEMENT,
-  STARTER_EXPORT_LIMIT,
-  checkExportAccess,
-  isStyleLocked,
-  isThemeLocked,
-  isValidPaymentId,
-  loadDownloadsUsed,
-  saveDownloadsUsed,
-  type EntitlementState,
-} from './utils/entitlement';
 import {
   clearSavedPinsStorage,
   loadSavedPins,
@@ -87,16 +74,71 @@ const LEGACY_BOARD_STORAGE_KEY = 'arcboard_state_v2';
 const UI_MODE_KEY = 'arcboard_ui_mode_v1';
 const MAX_HISTORY = 40;
 
+const HERO_ROTATE_MS = 9000;
+
 const DEFAULT_BOARD: BoardState = {
-  title: '2027 Goals',
+  title: 'LOCK IN',
   year: '2027',
   showTitle: true,
   titleStyle: 'plate',
   boardStyle: 'pinboard',
   theme: 'drafting_white',
+  scrapbookTheme: 'vintage_linen',
   revealDate: '2027-12-31',
   goals: DEFAULT_GOALS,
 };
+
+function templateToBoard(
+  tplId: string,
+  overrides?: Partial<BoardState>
+): BoardState {
+  const tpl = SHOWCASE_TEMPLATES.find((t) => t.id === tplId);
+  if (!tpl) return { ...DEFAULT_BOARD, ...overrides };
+  return {
+    title: tpl.boardTitle,
+    year: '2027',
+    showTitle: true,
+    titleStyle: 'plate',
+    boardStyle: tpl.boardStyle,
+    theme: tpl.theme,
+    scrapbookTheme: tpl.scrapbookTheme || 'vintage_linen',
+    revealDate: '2027-12-31',
+    goals: tpl.goals,
+    ...overrides,
+  };
+}
+
+const HERO_SHOWCASES: Array<{ id: string; label: string; board: BoardState }> = [
+  { id: 'pinboard', label: 'Pinboard', board: DEFAULT_BOARD },
+  {
+    id: 'scrapbook-linen',
+    label: 'Scrapbook · Linen',
+    board: templateToBoard('tpl-scrapbook-travel', { scrapbookTheme: 'vintage_linen' }),
+  },
+  {
+    id: 'scrapbook-botanical',
+    label: 'Scrapbook · Botanical',
+    board: templateToBoard('tpl-scrapbook-botanical', { scrapbookTheme: 'dark_botanical' }),
+  },
+  {
+    id: 'mood-wall',
+    label: 'Mood Wall',
+    board: templateToBoard('tpl-mood-wall'),
+  },
+  {
+    id: 'gallery-frame',
+    label: 'Gallery Frame',
+    board: templateToBoard('tpl-gallery-year'),
+  },
+  {
+    id: 'scrapbook-airmail',
+    label: 'Scrapbook · Air Mail',
+    board: templateToBoard('tpl-scrapbook-travel', {
+      title: 'AIR MAIL',
+      scrapbookTheme: 'air_mail',
+    }),
+  },
+];
 
 // Board intentionally opens fresh on every visit; clear any legacy saved board instance.
 function clearLegacyBoardStorage() {
@@ -166,17 +208,8 @@ export default function App() {
   const [isDirty, setIsDirty] = useState(false);
   const [savedPins, setSavedPins] = useState<SavedPinRecord[]>(loadSavedPins);
   const [isSavedPinsOpen, setIsSavedPinsOpen] = useState(false);
-  const [entitlement, setEntitlement] = useState<EntitlementState>(DEFAULT_ENTITLEMENT);
-  const [entitlementToken, setEntitlementToken] = useState<string | null>(null);
-  const [downloadsUsed, setDownloadsUsed] = useState<number>(loadDownloadsUsed);
-  const [checkoutConfig, setCheckoutConfig] = useState<CheckoutConfigResponse | null>(null);
-  const [user, setUser] = useState<User | null>(null);
-  const [signingIn, setSigningIn] = useState(false);
-  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
-  const [paywallState, setPaywallState] = useState<{
-    isOpen: boolean;
-    reason: 'limit_reached' | 'locked_style' | 'locked_theme' | 'manual' | 'buy_bundle';
-  }>({ isOpen: false, reason: 'manual' });
+  const [heroSlideIndex, setHeroSlideIndex] = useState(0);
+  const [heroHovered, setHeroHovered] = useState(false);
   const [past, setPast] = useState<BoardState[]>([]);
   const [future, setFuture] = useState<BoardState[]>([]);
   const [isDark, setIsDark] = useState<boolean>(loadInitialDarkMode);
@@ -224,43 +257,6 @@ export default function App() {
       // Ignore storage errors
     }
   }, [isDark]);
-
-  // Firebase Auth listener: keeps signed-in users synced & auto-restores past $2.99 purchases
-  useEffect(() => {
-    if (!auth) return;
-    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
-      setUser(nextUser);
-      if (!nextUser) {
-        setIsAccountMenuOpen(false);
-        return;
-      }
-      // Keep owner profile updated under /users/{uid}
-      void syncUserProfile(nextUser);
-      // Automatically check Dodo Payments for any past completed purchase linked to this Google email/UID
-      try {
-        const idToken = await nextUser.getIdToken();
-        const res = await fetch('/api/entitlement/sync-account', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${idToken}`,
-          },
-        });
-        if (!res.ok) return;
-        const data = (await res.json()) as {
-          unlocked?: boolean;
-          token?: string;
-          entitlement?: EntitlementState;
-        };
-        if (data.unlocked && data.entitlement) {
-          setEntitlement(data.entitlement);
-          if (data.token) setEntitlementToken(data.token);
-        }
-      } catch {
-        // Silent fallback if backend unreachable
-      }
-    });
-    return unsubscribe;
-  }, []);
 
   // Keep lightweight text-only goal pins backed up in localStorage + 1-year cookie
   const savePinsToVault = useCallback((goalsToSave: GoalItem[]) => {
@@ -335,68 +331,17 @@ export default function App() {
 
   useEffect(() => {
     void trackEvent('page_view', { theme: board.theme });
-    // Fetch public Dodo Payments config & check server-signed entitlement cookie
-    void (async () => {
-      try {
-        const cfgRes = await fetch('/api/checkout/config');
-        if (cfgRes.ok) {
-          const cfg = (await cfgRes.json()) as CheckoutConfigResponse;
-          setCheckoutConfig(cfg);
-        }
-      } catch {
-        // Ignore offline config fetch errors
-      }
-
-      const params = new URLSearchParams(window.location.search);
-      const returnedPaymentId = params.get('payment_id') || '';
-      if (returnedPaymentId && isValidPaymentId(returnedPaymentId)) {
-        try {
-          const verifyRes = await fetch(
-            `/api/checkout/verify?payment_id=${encodeURIComponent(returnedPaymentId)}`
-          );
-          if (verifyRes.ok) {
-            const verifyData = (await verifyRes.json()) as {
-              verified?: boolean;
-              token?: string;
-              entitlement?: EntitlementState;
-            };
-            if (verifyData.verified && verifyData.entitlement) {
-              setEntitlement(verifyData.entitlement);
-              if (verifyData.token) setEntitlementToken(verifyData.token);
-              showToast('Payment verified — All-Access unlocked!');
-            }
-          }
-        } catch {
-          // Ignore transient verification errors
-        } finally {
-          params.delete('payment');
-          params.delete('payment_id');
-          params.delete('status');
-          const clean = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
-          window.history.replaceState({}, '', clean);
-        }
-        return;
-      }
-
-      try {
-        const entRes = await fetch('/api/entitlement', {
-          headers: entitlementToken ? { Authorization: `Bearer ${entitlementToken}` } : undefined,
-        });
-        if (entRes.ok) {
-          const entData = (await entRes.json()) as {
-            unlocked?: boolean;
-            entitlement?: EntitlementState;
-          };
-          if (entData.unlocked && entData.entitlement) {
-            setEntitlement(entData.entitlement);
-          }
-        }
-      } catch {
-        // Keep starter access when offline
-      }
-    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Rotate hero preview through Pinboard, Scrapbooks, Mood Wall, and Gallery Frame every 9s
+  useEffect(() => {
+    if (isDirty || heroHovered) return;
+    const timer = window.setInterval(() => {
+      setHeroSlideIndex((prev) => (prev + 1) % HERO_SHOWCASES.length);
+    }, HERO_ROTATE_MS);
+    return () => window.clearInterval(timer);
+  }, [isDirty, heroHovered]);
 
   // Hide the bottom-center floating Open studio button before it ever overlaps section 01/02
   useEffect(() => {
@@ -426,8 +371,24 @@ export default function App() {
   };
 
   const setBoardStyle = (boardStyle: BoardStyleId) => {
-    commitBoard((prev) => ({ ...prev, boardStyle }));
+    commitBoard((prev) => ({
+      ...prev,
+      boardStyle,
+      scrapbookTheme: prev.scrapbookTheme || 'vintage_linen',
+    }));
     void trackEvent('theme_change', { theme: board.theme, detail: `style_${boardStyle}` });
+  };
+
+  const setScrapbookTheme = (scrapbookTheme: ScrapbookThemeId) => {
+    commitBoard((prev) => ({
+      ...prev,
+      boardStyle: 'scrapbook',
+      scrapbookTheme,
+    }));
+    void trackEvent('theme_change', {
+      theme: board.theme,
+      detail: `scrapbook_${scrapbookTheme}`,
+    });
   };
 
   const handleAddGoal = (goal: GoalItem) => {
@@ -486,6 +447,31 @@ export default function App() {
     }));
   };
 
+  const handleUpdateTitlePosition = (device: DeviceTarget, pos: TitleCoords) => {
+    const now = Date.now();
+    if (now - lastDragCommitRef.current > 450) {
+      setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), board]);
+      setFuture([]);
+      lastDragCommitRef.current = now;
+    }
+    setIsDirty(true);
+    setBoard((prev) => ({
+      ...prev,
+      titlePosition: {
+        ...prev.titlePosition,
+        [device]: pos,
+      },
+    }));
+  };
+
+  const handleResetTitlePosition = () => {
+    commitBoard((prev) => ({
+      ...prev,
+      titlePosition: undefined,
+    }));
+    showToast('Board title reset to center');
+  };
+
   const handleBringToFront = (id: string, device: DeviceTarget) => {
     commitBoard((prev) => {
       const maxZ = prev.goals.reduce((m, g) => Math.max(m, g[device].zIndex), 1);
@@ -518,8 +504,10 @@ export default function App() {
       title: tpl.boardTitle,
       showTitle: true,
       titleStyle: 'plate',
+      titlePosition: undefined,
       boardStyle: tpl.boardStyle,
       theme: tpl.theme,
+      scrapbookTheme: tpl.scrapbookTheme || prev.scrapbookTheme || 'vintage_linen',
       goals: tpl.goals,
     }));
     setSelectedGoalId(tpl.goals[0]?.id || null);
@@ -532,6 +520,7 @@ export default function App() {
     title: string;
     boardStyle: BoardStyleId;
     theme: BoardThemeId;
+    scrapbookTheme?: ScrapbookThemeId;
     goals: GoalItem[];
   }) => {
     commitBoard((prev) => ({
@@ -539,8 +528,10 @@ export default function App() {
       title: payload.title,
       showTitle: true,
       titleStyle: 'plate',
+      titlePosition: undefined,
       boardStyle: payload.boardStyle,
       theme: payload.theme,
+      scrapbookTheme: payload.scrapbookTheme || prev.scrapbookTheme || 'vintage_linen',
       goals: payload.goals,
     }));
     savePinsToVault(payload.goals);
@@ -594,64 +585,10 @@ export default function App() {
     showToast('Cleared saved pins from this browser');
   };
 
-  const handleGoogleSignIn = async (): Promise<User | null> => {
-    setSigningIn(true);
-    try {
-      const signedIn = await signInWithGoogle();
-      showToast(`Signed in as ${signedIn.displayName || signedIn.email}`);
-      return signedIn;
-    } catch (err) {
-      const code = (err as { code?: string })?.code || '';
-      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
-        showToast('Could not complete Google sign-in. Please try again.');
-      }
-      return null;
-    } finally {
-      setSigningIn(false);
-    }
-  };
-
-  const handleSignOut = async () => {
-    await signOutUser();
-    setIsAccountMenuOpen(false);
-    showToast('Signed out');
-  };
-
-  const openPaywall = (
-    reason: 'limit_reached' | 'locked_style' | 'locked_theme' | 'manual' | 'buy_bundle'
-  ) => {
-    setPaywallState({ isOpen: true, reason });
-  };
-
-  const ensureExportAllowed = (): boolean => {
-    const check = checkExportAccess({
-      boardStyle: board.boardStyle,
-      theme: board.theme,
-      entitlement,
-      downloadsUsed,
-    });
-    if (!check.allowed) {
-      openPaywall(check.reason || 'limit_reached');
-      return false;
-    }
-    return true;
-  };
-
-  const recordExportUsed = () => {
-    if (entitlement.tier === 'all_access' || entitlement.exportLimit === null) return;
-    setDownloadsUsed((prev) => {
-      const next = prev + 1;
-      saveDownloadsUsed(next);
-      return next;
-    });
-  };
-
   const handleExportDevice = async (device: DeviceTarget) => {
-    if (!ensureExportAllowed()) return;
     setBusyExport(device);
     try {
       const filename = await downloadWallpaper(board, device);
-      recordExportUsed();
       void trackEvent(device === 'mobile' ? 'download_phone' : 'download_laptop', {
         theme: board.theme,
         detail: `${board.boardStyle}_${board.goals.length}`,
@@ -665,11 +602,9 @@ export default function App() {
   };
 
   const handleExportSocial = async (format: 'ig_story' | 'x_post') => {
-    if (!ensureExportAllowed()) return;
     setBusyExport(format);
     try {
       const filename = await downloadShareGraphic(board, format);
-      recordExportUsed();
       void trackEvent(format === 'ig_story' ? 'download_ig_story' : 'download_x_post', {
         theme: board.theme,
         detail: `${board.boardStyle}_${format}`,
@@ -683,11 +618,9 @@ export default function App() {
   };
 
   const handleExportPdf = async () => {
-    if (!ensureExportAllowed()) return;
     setBusyExport('pdf');
     try {
       const filename = await downloadBoardPdf(board, 'landscape');
-      recordExportUsed();
       void trackEvent('download_pdf', {
         theme: board.theme,
         detail: `${board.boardStyle}_landscape`,
@@ -706,14 +639,17 @@ export default function App() {
     void trackEvent('share_open', { theme: board.theme, detail: tab });
   };
 
-  const accessStatus = checkExportAccess({
-    boardStyle: board.boardStyle,
-    theme: board.theme,
-    entitlement,
-    downloadsUsed,
-  });
   const activeTheme = THEME_MAP[board.theme];
+  const activeScrapbookTheme = SCRAPBOOK_THEME_MAP[board.scrapbookTheme || 'vintage_linen'];
   const activeBoardStyle = BOARD_STYLES.find((s) => s.id === board.boardStyle) || BOARD_STYLES[0];
+  const heroBoard = isDirty ? board : HERO_SHOWCASES[heroSlideIndex].board;
+  const heroStyleMeta = BOARD_STYLES.find((s) => s.id === heroBoard.boardStyle) || BOARD_STYLES[0];
+  const heroSurfaceLabel =
+    heroBoard.boardStyle === 'pinboard'
+      ? THEME_MAP[heroBoard.theme]?.label
+      : heroBoard.boardStyle === 'scrapbook'
+      ? SCRAPBOOK_THEME_MAP[heroBoard.scrapbookTheme || 'vintage_linen']?.label
+      : '';
 
   return (
     <div className="arcboard-atmosphere min-h-screen overflow-x-hidden text-zinc-950 transition-colors dark:text-[#f5f2ec]">
@@ -736,9 +672,6 @@ export default function App() {
             <a href="#gallery" className="nav-draft-link whitespace-nowrap text-sm font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
               Starters
             </a>
-            <a href="#pricing" className="nav-draft-link whitespace-nowrap text-sm font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
-              Pricing
-            </a>
             <a href="#faq" className="nav-draft-link whitespace-nowrap text-sm font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
               FAQ
             </a>
@@ -754,82 +687,15 @@ export default function App() {
             >
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
-            {user ? (
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setIsAccountMenuOpen((prev) => !prev)}
-                  aria-label="Account menu"
-                  className="inline-flex h-9 items-center gap-1.5 border border-zinc-950/15 bg-white/80 px-2.5 text-xs font-bold text-zinc-950 transition hover:border-zinc-950 dark:border-zinc-700 dark:bg-[#1f1d1a]/80 dark:text-[#f5f2ec] dark:hover:border-[#f5f2ec]"
-                >
-                  <span className="flex h-5 w-5 items-center justify-center bg-zinc-950 font-mono text-[10px] font-bold uppercase text-white dark:bg-[#f5f2ec] dark:text-[#141311]">
-                    {(user.displayName || user.email || 'U').slice(0, 1)}
-                  </span>
-                  <span className="hidden max-w-[90px] truncate lg:inline">
-                    {user.displayName?.split(' ')[0] || 'Account'}
-                  </span>
-                </button>
-                {isAccountMenuOpen && (
-                  <div className="absolute right-0 top-11 z-50 w-60 border border-zinc-950/20 bg-white p-3 text-left shadow-xl dark:border-zinc-700 dark:bg-[#1a1816]">
-                    <div className="truncate text-xs font-bold text-zinc-950 dark:text-[#f5f2ec]">
-                      {user.displayName || 'ArcBoard Member'}
-                    </div>
-                    <div className="truncate font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
-                      {user.email}
-                    </div>
-                    <div className="mt-2.5 border-t border-zinc-950/10 pt-2.5 text-[11px] font-semibold dark:border-zinc-800">
-                      {entitlement.tier === 'all_access' ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
-                          <Check className="h-3.5 w-3.5" />
-                          <span>Full Access active</span>
-                        </span>
-                      ) : (
-                        <span className="text-zinc-600 dark:text-zinc-400">
-                          Starter ({accessStatus.exportsRemaining}/{accessStatus.limit ?? STARTER_EXPORT_LIMIT} left)
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleSignOut}
-                      className="mt-2.5 flex w-full items-center gap-1.5 border border-zinc-950/15 px-2.5 py-1.5 text-xs font-bold text-zinc-950 transition hover:bg-zinc-950 hover:text-white dark:border-zinc-700 dark:text-[#f5f2ec] dark:hover:bg-[#f5f2ec] dark:hover:text-[#141311]"
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                      <span>Sign out</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <button
-                type="button"
-                disabled={signingIn}
-                onClick={handleGoogleSignIn}
-                className="inline-flex h-9 items-center gap-1.5 border border-zinc-950/15 bg-white/80 px-2.5 text-xs font-bold text-zinc-950 transition hover:border-zinc-950 disabled:opacity-60 dark:border-zinc-700 dark:bg-[#1f1d1a]/80 dark:text-[#f5f2ec] dark:hover:border-[#f5f2ec] sm:px-3"
-              >
-                <UserIcon className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{signingIn ? '...' : 'Sign in'}</span>
-              </button>
-            )}
-            {entitlement.tier === 'all_access' ? (
-              <a
-                href="#studio"
-                className="inline-flex items-center gap-1.5 whitespace-nowrap bg-zinc-950 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-zinc-800 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white sm:px-4"
-              >
-                <Check className="h-3.5 w-3.5" />
-                <span>All-Access</span>
-              </a>
-            ) : (
-              <button
-                type="button"
-                onClick={() => openPaywall('buy_bundle')}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap bg-zinc-950 px-3 py-2 text-xs font-bold text-white transition hover:bg-zinc-800 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white sm:px-4"
-              >
-                <Lock className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Buy for $2.99</span>
-                <span className="sm:hidden">$2.99</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => handleExportDevice(window.innerWidth < 640 ? 'mobile' : 'laptop')}
+              disabled={busyExport !== null}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap bg-zinc-950 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-zinc-800 disabled:opacity-60 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white sm:px-4"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>{busyExport ? 'Rendering...' : 'Download HD'}</span>
+            </button>
           </div>
         </div>
       </header>
@@ -883,8 +749,8 @@ export default function App() {
 
               {/* Board style switcher in hero */}
               <div className="enter-rise-delay-1 mt-9">
-                <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500 dark:text-zinc-400">
-                  <span>Layout</span>
+                <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em]">
+                  <span className="text-amber-600 dark:text-amber-400">Layout</span>
                   <span className="text-zinc-300 dark:text-zinc-600">·</span>
                   <span className="font-semibold normal-case tracking-normal text-zinc-900 dark:text-[#f5f2ec]">
                     {activeBoardStyle.label}
@@ -893,7 +759,6 @@ export default function App() {
                 <div className="grid grid-cols-2 border border-zinc-950/15 bg-white dark:border-zinc-700 dark:bg-[#1e1c19] sm:inline-flex">
                   {BOARD_STYLES.map((st, idx) => {
                     const active = board.boardStyle === st.id;
-                    const locked = isStyleLocked(st.id, entitlement);
                     const borderClasses = [
                       idx >= 2 ? 'border-t border-zinc-950/12 dark:border-zinc-700 sm:border-t-0' : '',
                       idx % 2 === 1 ? 'border-l border-zinc-950/12 dark:border-zinc-700' : '',
@@ -913,7 +778,6 @@ export default function App() {
                         }`}
                       >
                         <span>{st.shortLabel}</span>
-                        {locked && <Lock className="h-3 w-3 shrink-0 opacity-65" aria-label="Pro layout" />}
                       </button>
                     );
                   })}
@@ -923,8 +787,8 @@ export default function App() {
               {/* Surface switcher */}
               {board.boardStyle === 'pinboard' && (
                 <div className="enter-rise-delay-1 mt-6">
-                  <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500 dark:text-zinc-400">
-                    <span>Surface</span>
+                  <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em]">
+                    <span className="text-sky-600 dark:text-sky-400">Surface</span>
                     <span className="text-zinc-300 dark:text-zinc-600">·</span>
                     <span className="font-semibold normal-case tracking-normal text-zinc-900 dark:text-[#f5f2ec]">
                       {activeTheme.label}
@@ -933,14 +797,13 @@ export default function App() {
                   <div className="flex flex-wrap items-center gap-2">
                     {THEMES.map((t) => {
                       const active = board.theme === t.id;
-                      const locked = isThemeLocked(t.id, board.boardStyle, entitlement);
                       return (
                         <button
                           key={t.id}
                           type="button"
                           onClick={() => setTheme(t.id)}
-                          title={locked ? `${t.label} (All-Access)` : t.label}
-                          aria-label={`Switch surface to ${t.label}${locked ? ' (locked for export)' : ''}`}
+                          title={t.label}
+                          aria-label={`Switch surface to ${t.label}`}
                           className={`relative flex h-9 w-9 items-center justify-center border transition-all duration-200 ${
                             active
                               ? 'scale-110 border-zinc-950 ring-2 ring-zinc-950/25 dark:border-[#f5f2ec] dark:ring-white/25'
@@ -948,16 +811,52 @@ export default function App() {
                           }`}
                           style={{ background: t.swatchGradient }}
                         >
-                          {active ? (
+                          {active && (
                             <Check
                               className={`h-4 w-4 ${t.isDark ? 'text-white' : 'text-zinc-950'}`}
                               strokeWidth={2.6}
                             />
-                          ) : locked ? (
-                            <Lock
-                              className={`h-3 w-3 opacity-70 ${t.isDark ? 'text-white' : 'text-zinc-950'}`}
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Scrapbook theme switcher */}
+              {board.boardStyle === 'scrapbook' && (
+                <div className="enter-rise-delay-1 mt-6">
+                  <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em]">
+                    <span className="text-teal-600 dark:text-teal-400">Scrapbook theme</span>
+                    <span className="text-zinc-300 dark:text-zinc-600">·</span>
+                    <span className="font-semibold normal-case tracking-normal text-zinc-900 dark:text-[#f5f2ec]">
+                      {activeScrapbookTheme.label}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {SCRAPBOOK_THEMES.map((st) => {
+                      const active = (board.scrapbookTheme || 'vintage_linen') === st.id;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => setScrapbookTheme(st.id)}
+                          title={st.label}
+                          aria-label={`Switch scrapbook theme to ${st.label}`}
+                          className={`relative flex h-9 w-9 items-center justify-center border transition-all duration-200 ${
+                            active
+                              ? 'scale-110 border-zinc-950 ring-2 ring-zinc-950/25 dark:border-[#f5f2ec] dark:ring-white/25'
+                              : 'border-black/15 opacity-90 hover:scale-105 hover:opacity-100 dark:border-white/20'
+                          }`}
+                          style={{ background: st.swatchGradient }}
+                        >
+                          {active && (
+                            <Check
+                              className={`h-4 w-4 ${st.isDark ? 'text-white' : 'text-zinc-950'}`}
+                              strokeWidth={2.6}
                             />
-                          ) : null}
+                          )}
                         </button>
                       );
                     })}
@@ -967,11 +866,15 @@ export default function App() {
             </div>
 
             {/* Hero Stage: Laptop display + overlapping phone */}
-            <div className="enter-rise-delay-2 relative min-w-0 lg:col-span-7">
+            <div
+              className="enter-rise-delay-2 relative min-w-0 lg:col-span-7"
+              onMouseEnter={() => setHeroHovered(true)}
+              onMouseLeave={() => setHeroHovered(false)}
+            >
               <div className="relative mx-auto w-full pb-[9%] pr-[6%] sm:pb-[6%] sm:pr-[10%]">
                 <div className="hero-float-laptop w-full min-w-0">
                   <BoardCanvas
-                    board={board}
+                    board={heroBoard}
                     device="laptop"
                     previewMode="lock"
                     showDemoCursor
@@ -980,7 +883,7 @@ export default function App() {
 
                 <div className="hero-float-phone absolute bottom-0 right-0 z-30 w-[26%] min-w-[78px] max-w-[220px]">
                   <BoardCanvas
-                    board={board}
+                    board={heroBoard}
                     device="mobile"
                     previewMode="lock"
                     showDemoCursor
@@ -988,21 +891,60 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-zinc-600 dark:text-zinc-400">
+              {!isDirty && (
+                <div className="mt-3 px-1">
+                  <div className="h-[2px] w-full overflow-hidden bg-zinc-950/10 dark:bg-white/10">
+                    {!heroHovered && (
+                      <div
+                        key={heroSlideIndex}
+                        className="hero-showcase-progress h-full origin-left bg-amber-500 dark:bg-amber-400"
+                      />
+                    )}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Featured board styles">
+                      {HERO_SHOWCASES.map((slide, idx) => {
+                        const active = idx === heroSlideIndex;
+                        return (
+                          <button
+                            key={slide.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            aria-label={`Show ${slide.label}`}
+                            onClick={() => setHeroSlideIndex(idx)}
+                            className={`h-2 transition-all ${
+                              active
+                                ? 'w-6 bg-amber-500 dark:bg-amber-400'
+                                : 'w-2 bg-zinc-950/20 hover:bg-zinc-950/45 dark:bg-white/25 dark:hover:bg-white/55'
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-700 tabular-nums dark:text-amber-300">
+                      {String(heroSlideIndex + 1).padStart(2, '0')} / {String(HERO_SHOWCASES.length).padStart(2, '0')}
+                      {heroHovered ? ' · Paused' : ''}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-zinc-600 dark:text-zinc-400">
                 <div className="inline-flex items-center gap-3">
                   <span className="inline-flex items-center gap-1">
-                    <Laptop className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
+                    <Laptop className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                     <span className="font-mono tabular-nums">2560 × 1440</span>
                   </span>
                   <span className="text-zinc-300 dark:text-zinc-600">·</span>
                   <span className="inline-flex items-center gap-1">
-                    <Smartphone className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
+                    <Smartphone className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
                     <span className="font-mono tabular-nums">1206 × 2622</span>
                   </span>
                 </div>
                 <span className="font-semibold text-zinc-900 dark:text-[#f5f2ec]">
-                  {activeBoardStyle.shortLabel}
-                  {board.boardStyle === 'pinboard' ? ` · ${activeTheme.label}` : ''}
+                  {heroStyleMeta.shortLabel}
+                  {heroSurfaceLabel ? ` · ${heroSurfaceLabel}` : ''}
                 </span>
               </div>
             </div>
@@ -1013,6 +955,7 @@ export default function App() {
         <OnboardingWizard
           initialTheme={board.theme}
           initialBoardStyle={board.boardStyle}
+          initialScrapbookTheme={board.scrapbookTheme}
           initialTitle={board.title}
           onGenerateBoard={handleOnboardingGenerate}
         />
@@ -1021,7 +964,7 @@ export default function App() {
         <section id="studio" className="w-full bg-[#f5f5f3] dark:bg-[#131210]">
           <div className="grid w-full border-b border-zinc-950/12 dark:border-zinc-800 lg:grid-cols-12">
             <div className="flex items-start justify-between border-b border-zinc-950/10 px-5 py-10 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-12 xl:px-16">
-              <span className="font-mono text-xs font-semibold tracking-[0.14em] text-zinc-500 tabular-nums dark:text-zinc-400">
+              <span className="font-mono text-xs font-semibold tracking-[0.14em] text-amber-600 tabular-nums dark:text-amber-400">
                 02 / STUDIO
               </span>
               <div className="flex items-center gap-1">
@@ -1165,7 +1108,6 @@ export default function App() {
           <div className="grid grid-cols-2 divide-x divide-y divide-zinc-950/10 border-b border-zinc-950/12 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#1a1816] sm:grid-cols-4 sm:divide-y-0">
             {BOARD_STYLES.map((st) => {
               const active = board.boardStyle === st.id;
-              const locked = isStyleLocked(st.id, entitlement);
               return (
                 <button
                   key={st.id}
@@ -1180,7 +1122,6 @@ export default function App() {
                   <span className="font-display text-base font-extrabold tracking-tight sm:text-lg">
                     {st.shortLabel}
                   </span>
-                  {locked && <Lock className="h-3.5 w-3.5 shrink-0 opacity-65" aria-label="Pro layout" />}
                 </button>
               );
             })}
@@ -1197,7 +1138,9 @@ export default function App() {
                         <Laptop className="h-3.5 w-3.5" />
                         <span>
                           Laptop HD
-                          {board.boardStyle === 'pinboard' ? ' · drag pins to arrange' : ' · auto layout'}
+                          {board.boardStyle === 'pinboard' || board.boardStyle === 'scrapbook'
+                            ? ' · drag pins or title'
+                            : ' · auto layout'}
                         </span>
                       </div>
                       <BoardCanvas
@@ -1212,6 +1155,7 @@ export default function App() {
                           if (id) setActiveDevice('laptop');
                         }}
                         onUpdatePlacement={handleUpdatePlacement}
+                        onUpdateTitlePosition={handleUpdateTitlePosition}
                         onBringToFront={handleBringToFront}
                         onDeleteGoal={handleDeleteGoal}
                       />
@@ -1233,6 +1177,7 @@ export default function App() {
                           if (id) setActiveDevice('mobile');
                         }}
                         onUpdatePlacement={handleUpdatePlacement}
+                        onUpdateTitlePosition={handleUpdateTitlePosition}
                         onBringToFront={handleBringToFront}
                         onDeleteGoal={handleDeleteGoal}
                       />
@@ -1248,6 +1193,7 @@ export default function App() {
                       selectedGoalId={selectedGoalId}
                       onSelectGoal={setSelectedGoalId}
                       onUpdatePlacement={handleUpdatePlacement}
+                      onUpdateTitlePosition={handleUpdateTitlePosition}
                       onBringToFront={handleBringToFront}
                       onDeleteGoal={handleDeleteGoal}
                     />
@@ -1261,6 +1207,7 @@ export default function App() {
                     selectedGoalId={selectedGoalId}
                     onSelectGoal={setSelectedGoalId}
                     onUpdatePlacement={handleUpdatePlacement}
+                    onUpdateTitlePosition={handleUpdateTitlePosition}
                     onBringToFront={handleBringToFront}
                     onDeleteGoal={handleDeleteGoal}
                   />
@@ -1272,7 +1219,6 @@ export default function App() {
                 <div className="grid grid-cols-2 divide-x divide-y divide-zinc-950/10 border-b border-zinc-950/10 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#1a1816] sm:grid-cols-4">
                   {THEMES.map((t) => {
                     const active = board.theme === t.id;
-                    const locked = isThemeLocked(t.id, board.boardStyle, entitlement);
                     return (
                       <button
                         key={t.id}
@@ -1289,50 +1235,51 @@ export default function App() {
                             active ? 'border-white/30 dark:border-black/20' : 'border-black/15 dark:border-white/15'
                           } ${t.surfaceClass}`}
                         />
-                        <span className="flex w-full items-center justify-between gap-1 text-xs font-semibold">
-                          <span className="truncate">{t.label}</span>
-                          {locked && <Lock className="h-3 w-3 shrink-0 opacity-60" />}
-                        </span>
+                        <span className="truncate text-xs font-semibold">{t.label}</span>
                       </button>
                     );
                   })}
                 </div>
               )}
 
-              {/* Export allowance status strip */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-950/10 bg-white px-4 py-2 text-[11px] dark:border-zinc-800 dark:bg-[#161513] sm:px-8">
-                {entitlement.tier === 'all_access' ? (
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-950 dark:text-[#f5f2ec]">
-                    <Check className="h-3.5 w-3.5" />
-                    <span>All-Access unlocked · Unlimited exports</span>
-                  </span>
-                ) : (
-                  <>
-                    <span className="text-zinc-600 dark:text-zinc-400">
-                      {accessStatus.reason === 'locked_style' ? (
-                        <>Previewing <strong>{activeBoardStyle.shortLabel}</strong> · unlock to export</>
-                      ) : accessStatus.reason === 'locked_theme' ? (
-                        <>Previewing <strong>{activeTheme.label}</strong> · unlock to export</>
-                      ) : (
-                        <>
-                          <strong className="font-mono tabular-nums text-zinc-950 dark:text-[#f5f2ec]">
-                            {accessStatus.exportsRemaining}/{accessStatus.limit ?? STARTER_EXPORT_LIMIT}
-                          </strong>{' '}
-                          starter exports remaining
-                        </>
-                      )}
+              {/* Ruled 3x2 scrapbook theme strip */}
+              {board.boardStyle === 'scrapbook' && (
+                <div className="border-b border-zinc-950/10 bg-white dark:border-zinc-800 dark:bg-[#1a1816]">
+                  <div className="flex items-center justify-between border-b border-zinc-950/10 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] dark:border-zinc-800 sm:px-6">
+                    <span className="text-teal-600 dark:text-teal-400">Scrapbook themes</span>
+                    <span className="font-mono text-zinc-500 dark:text-zinc-400">
+                      {activeScrapbookTheme.label}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => openPaywall('manual')}
-                      className="inline-flex items-center gap-1 font-bold text-zinc-950 underline decoration-zinc-400 underline-offset-4 transition hover:decoration-zinc-950 dark:text-white dark:decoration-zinc-500 dark:hover:decoration-white"
-                    >
-                      <Lock className="h-3 w-3" />
-                      <span>Unlock all · ${ALL_ACCESS_PRICE_USD.toFixed(2)}</span>
-                    </button>
-                  </>
-                )}
-              </div>
+                  </div>
+                  <div className="grid grid-cols-2 divide-x divide-y divide-zinc-950/10 dark:divide-zinc-800 sm:grid-cols-3">
+                    {SCRAPBOOK_THEMES.map((st) => {
+                      const active = (board.scrapbookTheme || 'vintage_linen') === st.id;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => setScrapbookTheme(st.id)}
+                          className={`flex flex-col items-start gap-2 p-3.5 text-left transition ${
+                            active
+                              ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
+                              : 'bg-white text-zinc-950 hover:bg-[#fafaf8] dark:bg-[#1a1816] dark:text-zinc-200 dark:hover:bg-[#24211e]'
+                          }`}
+                        >
+                          <div
+                            className={`h-7 w-full border ${
+                              active ? 'border-white/30 dark:border-black/20' : 'border-black/15 dark:border-white/15'
+                            } ${st.surfaceClass}`}
+                          />
+                          <span className="flex w-full items-center justify-between gap-1 text-xs font-semibold">
+                            <span className="truncate">{st.label}</span>
+                            {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Export Toolbar */}
               <div className="flex flex-col gap-2.5 bg-[#fafaf8] px-4 py-4 dark:bg-[#1a1816] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-8">
@@ -1407,27 +1354,40 @@ export default function App() {
             <aside className="min-w-0 bg-[#fafaf8] dark:bg-[#161513] lg:col-span-5 xl:col-span-4">
               <div className="space-y-3 border-b border-zinc-950/12 bg-white p-5 dark:border-zinc-800 dark:bg-[#1a1816] sm:p-6">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                    <Type className="h-3.5 w-3.5 text-zinc-950 dark:text-[#f5f2ec]" />
+                  <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                    <Type className="h-3.5 w-3.5" />
                     <span>Board title &amp; year</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => commitBoard((prev) => ({ ...prev, showTitle: !prev.showTitle }))}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-800 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-zinc-800"
-                  >
-                    {board.showTitle ? (
-                      <>
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>Visible</span>
-                      </>
-                    ) : (
-                      <>
-                        <EyeOff className="h-3.5 w-3.5" />
-                        <span>Hidden</span>
-                      </>
+                  <div className="flex items-center gap-1.5">
+                    {board.titlePosition && (
+                      <button
+                        type="button"
+                        onClick={handleResetTitlePosition}
+                        title="Reset title position"
+                        className="inline-flex items-center gap-1 whitespace-nowrap border border-zinc-950/15 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-300 dark:hover:bg-zinc-800"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        <span>Reset</span>
+                      </button>
                     )}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => commitBoard((prev) => ({ ...prev, showTitle: !prev.showTitle }))}
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap border border-zinc-950/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-800 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    >
+                      {board.showTitle ? (
+                        <>
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>Visible</span>
+                        </>
+                      ) : (
+                        <>
+                          <EyeOff className="h-3.5 w-3.5" />
+                          <span>Hidden</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex items-end gap-3">
@@ -1439,7 +1399,7 @@ export default function App() {
                       setIsDirty(true);
                       setBoard((prev) => ({ ...prev, title: sanitizeBoardTitle(e.target.value) }));
                     }}
-                    placeholder="e.g. 2027 Goals"
+                    placeholder="e.g. LOCK IN"
                     aria-label="Vision board title"
                     className="min-w-0 flex-1 border-b border-zinc-950/25 bg-transparent px-0 py-2 font-display text-lg font-extrabold text-zinc-950 outline-none focus:border-zinc-950 dark:border-zinc-600 dark:text-[#f5f2ec] dark:focus:border-[#f5f2ec]"
                   />
@@ -1483,6 +1443,12 @@ export default function App() {
                     ))}
                   </div>
                 )}
+
+                {board.showTitle && (board.boardStyle === 'pinboard' || board.boardStyle === 'scrapbook') && (
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Drag the title on the canvas to move it anywhere.
+                  </p>
+                )}
               </div>
 
               <div className="p-5 sm:p-6">
@@ -1509,7 +1475,7 @@ export default function App() {
         <section id="formats" className="w-full bg-[#f5f5f3] dark:bg-[#131210]">
           <div className="grid w-full border-b border-zinc-950/12 dark:border-zinc-800 lg:grid-cols-12">
             <div className="flex items-start border-b border-zinc-950/10 px-5 py-10 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-14 xl:px-16">
-              <span className="font-mono text-xs font-semibold tracking-[0.14em] text-zinc-500 tabular-nums dark:text-zinc-400">
+              <span className="font-mono text-xs font-semibold tracking-[0.14em] text-teal-600 tabular-nums dark:text-teal-400">
                 04 / SPECS
               </span>
             </div>
@@ -1583,18 +1549,12 @@ export default function App() {
           </div>
         </section>
 
-        {/* 05 / Pricing */}
-        <PricingSection
-          entitlement={entitlement}
-          onUnlockClick={() => openPaywall('buy_bundle')}
-        />
-
-        {/* 06 / FAQ */}
+        {/* 05 / FAQ */}
         <section id="faq" className="w-full bg-white dark:bg-[#161513]">
           <div className="grid w-full border-b border-zinc-950/12 dark:border-zinc-800 lg:grid-cols-12">
             <div className="flex items-start border-b border-zinc-950/10 px-5 py-10 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-14 xl:px-16">
-              <span className="font-mono text-xs font-semibold tracking-[0.14em] text-zinc-500 tabular-nums dark:text-zinc-400">
-                06 / FAQ
+              <span className="font-mono text-xs font-semibold tracking-[0.14em] text-violet-600 tabular-nums dark:text-violet-400">
+                05 / FAQ
               </span>
             </div>
 
@@ -1625,7 +1585,7 @@ export default function App() {
           <BrandWordmark size="sm" />
           <p className="text-center">Vision board wallpapers for phone, laptop, print, and blurred reveals</p>
           <p className="whitespace-nowrap">
-            Developed by:{' '}
+            Developed &amp; Designed By:{' '}
             <a
               href="https://x.com/Ujjwal733417"
               target="_blank"
@@ -1639,7 +1599,7 @@ export default function App() {
       </footer>
 
       {/* Floating bouncy bottom-center Open studio button — hides cleanly before reaching section 01/02 */}
-      {showFloatingStudioCta && !toast && !isShareOpen && !isSavedPinsOpen && !paywallState.isOpen && (
+      {showFloatingStudioCta && !toast && !isShareOpen && !isSavedPinsOpen && (
         <a
           href="#studio"
           aria-label="Open studio"
@@ -1649,26 +1609,6 @@ export default function App() {
           <ArrowDown className="h-3.5 w-3.5" />
         </a>
       )}
-
-      <PaywallModal
-        isOpen={paywallState.isOpen}
-        reason={paywallState.reason}
-        boardStyle={board.boardStyle}
-        boardStyleLabel={activeBoardStyle.shortLabel}
-        theme={board.theme}
-        themeLabel={activeTheme.label}
-        downloadsUsed={downloadsUsed}
-        config={checkoutConfig}
-        user={user}
-        signingIn={signingIn}
-        onSignIn={handleGoogleSignIn}
-        onClose={() => setPaywallState((prev) => ({ ...prev, isOpen: false }))}
-        onUnlocked={(nextEntitlement, token) => {
-          setEntitlement(nextEntitlement);
-          if (token) setEntitlementToken(token);
-          showToast('Full Access unlocked! Enjoy unlimited exports.');
-        }}
-      />
 
       <SavedPinsDrawer
         isOpen={isSavedPinsOpen}
@@ -1691,8 +1631,6 @@ export default function App() {
         onSaveBlurredSnapshot={(blurredSnapshot) =>
           setBoard((prev) => ({ ...prev, blurredSnapshot }))
         }
-        onBeforeExport={ensureExportAllowed}
-        onExportComplete={recordExportUsed}
       />
 
       {toast && (

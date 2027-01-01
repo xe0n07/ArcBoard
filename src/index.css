@@ -106,27 +106,85 @@ html.dark .click-burst-ring {
   animation: pinDropBounce 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Torn-paper scrapbook aesthetic */
-.scrapbook-paper {
+/* Torn-paper scrapbook theme surfaces */
+.scrapbook-paper,
+.scrapbook-vintage_linen {
   background-color: #f1ece2;
   background-image:
-    radial-gradient(rgba(82, 68, 52, 0.05) 1px, transparent 1px),
-    linear-gradient(160deg, #f5f0e7 0%, #eae2d4 100%);
+    radial-gradient(rgba(82, 68, 52, 0.055) 1px, transparent 1px),
+    linear-gradient(160deg, #f6f1e8 0%, #e9e0d0 100%);
   background-size: 16px 16px, 100% 100%;
+}
+
+.scrapbook-dark_botanical {
+  background-color: #1f2822;
+  background-image:
+    radial-gradient(60% 45% at 18% 16%, rgba(164, 192, 168, 0.14) 0%, transparent 65%),
+    radial-gradient(rgba(255, 248, 232, 0.045) 1px, transparent 1px),
+    linear-gradient(155deg, #27352c 0%, #1d2620 55%, #131915 100%);
+  background-size: 100% 100%, 15px 15px, 100% 100%;
+}
+
+.scrapbook-sunlit_craft {
+  background-color: #d6b68c;
+  background-image:
+    repeating-linear-gradient(22deg, rgba(112, 74, 34, 0.04) 0px, rgba(112, 74, 34, 0.04) 1px, transparent 1px, transparent 6px),
+    radial-gradient(rgba(88, 54, 24, 0.08) 1px, transparent 1px),
+    linear-gradient(155deg, #e5cba6 0%, #d4b080 56%, #bd9362 100%);
+  background-size: 100% 100%, 14px 14px, 100% 100%;
+}
+
+.scrapbook-film_contact {
+  background-color: #161515;
+  background-image:
+    radial-gradient(50% 40% at 50% 10%, rgba(255, 255, 255, 0.07) 0%, transparent 68%),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(160deg, #1d1c1b 0%, #111010 100%);
+  background-size: 100% 100%, 28px 28px, 28px 28px, 100% 100%;
+}
+
+.scrapbook-air_mail {
+  background-color: #f4efe6;
+  background-image:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(185, 58, 50, 0.14) 0px,
+      rgba(185, 58, 50, 0.14) 8px,
+      transparent 8px,
+      transparent 16px,
+      rgba(36, 74, 122, 0.14) 16px,
+      rgba(36, 74, 122, 0.14) 24px,
+      transparent 24px,
+      transparent 32px
+    ),
+    radial-gradient(rgba(74, 62, 48, 0.045) 1px, transparent 1px),
+    linear-gradient(180deg, #f8f3eb 0%, #eee6d8 100%);
+  background-size: 100% 10px, 16px 16px, 100% 100%;
+  background-repeat: repeat-x, repeat, no-repeat;
+}
+
+.scrapbook-midnight_zine {
+  background-color: #e6e2da;
+  background-image:
+    radial-gradient(rgba(20, 18, 16, 0.14) 0.9px, transparent 0.9px),
+    linear-gradient(165deg, #eeebe4 0%, #ded9cf 100%);
+  background-size: 10px 10px, 100% 100%;
 }
 
 .torn-edge {
   clip-path: polygon(
-    0% 2%, 7% 0%, 15% 3%, 23% 1%, 32% 3%, 41% 0%, 50% 2%, 59% 0%, 68% 3%, 77% 1%, 86% 2%, 94% 0%, 100% 3%,
-    99% 18%, 100% 34%, 98% 52%, 100% 69%, 99% 85%, 100% 97%,
-    92% 100%, 84% 97%, 75% 100%, 65% 98%, 55% 100%, 44% 97%, 35% 100%, 24% 98%, 15% 100%, 6% 98%, 0% 99%,
-    1% 83%, 0% 65%, 2% 48%, 0% 31%, 1% 14%
+    0% 2.2%, 6% 0%, 14% 3%, 22% 0.8%, 31% 2.8%, 40% 0.2%, 49% 2.4%, 58% 0.4%, 67% 3%, 76% 0.8%, 85% 2.4%, 93% 0%, 100% 2.6%,
+    98.8% 17%, 100% 34%, 98.2% 52%, 100% 69%, 98.6% 85%, 100% 97.4%,
+    92% 100%, 84% 97.2%, 75% 100%, 65% 97.8%, 55% 100%, 44% 97.2%, 35% 100%, 24% 97.8%, 15% 100%, 6% 97.6%, 0% 99%,
+    1.2% 83%, 0% 65%, 1.8% 48%, 0% 31%, 1% 14%
   );
 }
 
 .washi-tape {
-  background: rgba(235, 224, 198, 0.82);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  background: rgba(235, 224, 198, 0.84);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  clip-path: polygon(0% 8%, 4% 0%, 96% 4%, 100% 12%, 97% 50%, 100% 92%, 95% 100%, 5% 96%, 0% 88%, 3% 48%);
 }
 
 /* Gallery Frame warm plaster wall backdrop */
@@ -146,34 +204,49 @@ html.dark .click-burst-ring {
   transform: rotate(-8deg);
 }
 
+@keyframes heroShowcaseProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.hero-showcase-progress {
+  transform-origin: left;
+  animation: heroShowcaseProgress 9s linear forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .click-burst-ring,
   .pin-drop-enter,
   .hero-float-laptop,
   .hero-float-phone,
   .cta-attention-hop,
-  .float-open-studio-bounce {
+  .float-open-studio-bounce,
+  .hero-showcase-progress {
     animation: none !important;
     transition: none !important;
   }
 }
 
-/* Bold, minimal, artistic monochrome wordmark */
+/* Airy, refined ArcBoard wordmark with subtle letter spacing */
 .brand-wordmark {
   font-family: var(--font-display);
   font-weight: 800;
-  letter-spacing: -0.055em;
+  letter-spacing: 0.03em;
   color: #141312;
 }
 
 html.dark .brand-wordmark {
-  color: #b4afa8;
+  color: #b8b3ac;
 }
 
 .brand-wordmark-accent {
   font-family: var(--font-display);
   font-weight: 800;
-  letter-spacing: -0.055em;
+  letter-spacing: 0.035em;
   color: #78716c;
 }
 

@@ -67,13 +67,13 @@ export function GoalCard({ goal, isSelected = false, compact = false }: GoalCard
 
   if (goal.style === 'cutout') {
     const stickerDrop = isSelected
-      ? 'drop-shadow(0 0 0 #fbbf24) drop-shadow(0 10px 18px rgba(0,0,0,0.34))'
-      : 'drop-shadow(0 10px 18px rgba(0,0,0,0.30)) drop-shadow(0 2px 4px rgba(0,0,0,0.18))';
+      ? 'drop-shadow(0 0 0 #fbbf24) drop-shadow(0 12px 20px rgba(0,0,0,0.34)) drop-shadow(0 2px 3px rgba(0,0,0,0.22))'
+      : 'drop-shadow(0 12px 20px rgba(0,0,0,0.28)) drop-shadow(0 3px 5px rgba(0,0,0,0.18)) drop-shadow(0 1px 0 rgba(255,255,255,0.4))';
 
     return (
       <div
         className={`relative flex select-none flex-col items-center ${
-          compact ? 'w-[122px]' : 'w-[132px]'
+          compact ? 'w-[126px]' : 'w-[136px]'
         }`}
         style={{ filter: stickerDrop }}
       >
@@ -84,35 +84,41 @@ export function GoalCard({ goal, isSelected = false, compact = false }: GoalCard
               src={cutoutUrl}
               alt=""
               draggable={false}
-              className="max-h-[124px] w-auto max-w-full object-contain"
+              className="max-h-[128px] w-auto max-w-full object-contain"
+              style={{ filter: 'contrast(1.03) saturate(1.04)' }}
             />
           ) : goal.imageUrl ? (
             <div
-              className={`relative overflow-hidden rounded-[18px] border-[5px] border-[#fcfbf8] bg-[#fcfbf8] shadow-sm ${
-                compact ? 'h-[98px] w-[104px]' : 'h-[106px] w-[112px]'
+              className={`relative overflow-hidden rounded-[20px] border-[5.5px] border-[#fdfbf6] bg-gradient-to-b from-[#fffefb] to-[#f2ece0] ring-1 ring-black/10 ${
+                compact ? 'h-[100px] w-[108px]' : 'h-[110px] w-[116px]'
               }`}
             >
               <img
                 src={goal.imageUrl}
                 alt=""
                 draggable={false}
-                className="h-full w-full rounded-[13px] object-cover"
+                className="h-full w-full rounded-[14px] object-cover"
+                style={{ filter: 'contrast(1.03) saturate(1.04)' }}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-[14px] bg-gradient-to-br from-white/18 via-transparent to-black/10"
               />
             </div>
           ) : (
-            <div className="flex h-[88px] w-[104px] items-center justify-center rounded-[18px] border-[5px] border-[#fcfbf8] bg-[#f4f1ea] px-2 text-center text-zinc-900">
+            <div className="flex h-[90px] w-[106px] items-center justify-center rounded-[20px] border-[5.5px] border-[#fdfbf6] bg-gradient-to-b from-[#f7f4ec] to-[#ebe4d7] px-2 text-center text-zinc-900 ring-1 ring-black/10">
               <span className="font-display text-[13px] font-extrabold leading-tight">
                 {goal.title}
               </span>
             </div>
           )}
         </div>
-        {/* Small die-cut label pill attached to bottom of sticker */}
-        <div className="-mt-3 z-20 max-w-full rounded-[5px] border-[2.5px] border-[#fcfbf8] bg-zinc-950 px-2 py-0.5 text-center shadow-sm">
-          <div className="truncate font-display text-[9.5px] font-extrabold uppercase tracking-tight text-white">
+        {/* Tactile die-cut label tag seated flush under sticker */}
+        <div className="-mt-3 z-20 max-w-full rounded-[6px] border-[2.5px] border-[#fdfbf6] bg-[#161513] px-2.5 py-0.5 text-center shadow-[0_3px_6px_rgba(0,0,0,0.28)] ring-1 ring-black/10">
+          <div className="truncate font-display text-[9.5px] font-extrabold uppercase tracking-[0.02em] text-[#fdfbf6]">
             {goal.title}
           </div>
-          <div className="truncate font-mono text-[6px] font-semibold uppercase tracking-[0.12em] text-zinc-300 tabular-nums">
+          <div className="truncate font-mono text-[6px] font-semibold uppercase tracking-[0.14em] text-amber-200/85 tabular-nums">
             {formatShortMonthYear(goal.date)}
           </div>
         </div>

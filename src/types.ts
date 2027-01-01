@@ -14,6 +14,14 @@ export type BoardThemeId =
   | 'linen'
   | 'oxblood';
 
+export type ScrapbookThemeId =
+  | 'vintage_linen'
+  | 'dark_botanical'
+  | 'sunlit_craft'
+  | 'film_contact'
+  | 'air_mail'
+  | 'midnight_zine';
+
 export type CardStyleId =
   | 'cutout'
   | 'polaroid'
@@ -54,6 +62,16 @@ export interface ItemPlacement {
   zIndex: number;
 }
 
+export interface TitleCoords {
+  x: number;
+  y: number;
+}
+
+export interface BoardTitlePosition {
+  mobile?: TitleCoords;
+  laptop?: TitleCoords;
+}
+
 export interface GoalItem {
   id: string;
   title: string;
@@ -78,8 +96,10 @@ export interface BoardState {
   year: string;
   showTitle: boolean;
   titleStyle: BoardTitleStyle;
+  titlePosition?: BoardTitlePosition;
   boardStyle: BoardStyleId;
   theme: BoardThemeId;
+  scrapbookTheme?: ScrapbookThemeId;
   revealDate: string;
   blurredSnapshot?: string;
   goals: GoalItem[];
@@ -96,6 +116,27 @@ export interface ThemeMeta {
   frameAccent: string;
 }
 
+export interface ScrapbookThemeMeta {
+  id: ScrapbookThemeId;
+  label: string;
+  surfaceClass: string;
+  isDark: boolean;
+  swatchGradient: string;
+  paperBg: string;
+  paperGrain: string;
+  cardBgPalette: string[];
+  cardInk: string;
+  cardMuted: string;
+  tapeBg: string;
+  tapeBorder: string;
+  bannerEvenBg: string;
+  bannerEvenInk: string;
+  bannerOddBg: string;
+  bannerOddInk: string;
+  stampInk: string;
+  borderAccent?: string;
+}
+
 export interface BoardStyleMeta {
   id: BoardStyleId;
   label: string;
@@ -110,6 +151,7 @@ export interface ShowcaseTemplate {
   persona: string;
   boardStyle: BoardStyleId;
   theme: BoardThemeId;
+  scrapbookTheme?: ScrapbookThemeId;
   bucket: GoalBucket;
   summary: string;
   goals: GoalItem[];

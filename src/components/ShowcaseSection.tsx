@@ -9,7 +9,12 @@ import {
   Plane,
 } from 'lucide-react';
 import { useState } from 'react';
-import { BOARD_STYLE_MAP, SHOWCASE_TEMPLATES, THEME_MAP } from '../data/presets';
+import {
+  BOARD_STYLE_MAP,
+  SCRAPBOOK_THEME_MAP,
+  SHOWCASE_TEMPLATES,
+  THEME_MAP,
+} from '../data/presets';
 import type { BoardState, GoalBucket, ShowcaseTemplate } from '../types';
 import { BoardCanvas } from './BoardCanvas';
 
@@ -51,7 +56,7 @@ export function ShowcaseSection({ onUseTemplate }: ShowcaseSectionProps) {
     >
       <div className="grid w-full border-b border-zinc-950/10 dark:border-zinc-800 lg:grid-cols-12">
         <div className="flex items-start border-b border-zinc-950/10 px-5 py-10 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-12 xl:px-16">
-          <span className="font-mono text-xs font-semibold tracking-[0.14em] text-zinc-500 tabular-nums dark:text-zinc-400">
+          <span className="font-mono text-xs font-semibold tracking-[0.14em] text-violet-700 tabular-nums dark:text-violet-400">
             03 / STARTERS
           </span>
         </div>
@@ -97,10 +102,15 @@ export function ShowcaseSection({ onUseTemplate }: ShowcaseSectionProps) {
             titleStyle: 'plate',
             boardStyle: tpl.boardStyle,
             theme: tpl.theme,
+            scrapbookTheme: tpl.scrapbookTheme,
             revealDate: '2027-12-31',
             goals: tpl.goals,
           };
           const theme = THEME_MAP[tpl.theme];
+          const sbTheme =
+            tpl.boardStyle === 'scrapbook'
+              ? SCRAPBOOK_THEME_MAP[tpl.scrapbookTheme || 'vintage_linen']
+              : null;
           const styleMeta = BOARD_STYLE_MAP[tpl.boardStyle];
           return (
             <article
@@ -119,14 +129,14 @@ export function ShowcaseSection({ onUseTemplate }: ShowcaseSectionProps) {
               <div className="flex flex-1 flex-col p-6 sm:p-7">
                 <div className="flex items-baseline justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="font-mono text-[10px] font-semibold text-zinc-400 tabular-nums">
+                    <span className="font-mono text-[10px] font-semibold text-amber-700 tabular-nums dark:text-amber-400">
                       0{idx + 1}
                     </span>
                     <h3 className="truncate font-display text-lg font-extrabold tracking-tight text-zinc-950 dark:text-[#f5f2ec]">
                       {tpl.title}
                     </h3>
                   </div>
-                  <span className="shrink-0 font-mono text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  <span className="shrink-0 font-mono text-[11px] font-medium text-sky-700 dark:text-sky-400">
                     {styleMeta.shortLabel}
                   </span>
                 </div>
@@ -134,10 +144,10 @@ export function ShowcaseSection({ onUseTemplate }: ShowcaseSectionProps) {
                 <p className="mt-1.5 flex items-center gap-2 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                   <span
                     className="inline-block h-2.5 w-2.5 shrink-0 border border-black/20 dark:border-white/25"
-                    style={{ background: theme.swatchGradient }}
+                    style={{ background: sbTheme ? sbTheme.swatchGradient : theme.swatchGradient }}
                     aria-hidden="true"
                   />
-                  <span>{theme.label}</span>
+                  <span>{sbTheme ? sbTheme.label : theme.label}</span>
                   <span>·</span>
                   <span>{tpl.goals.length} items</span>
                 </p>

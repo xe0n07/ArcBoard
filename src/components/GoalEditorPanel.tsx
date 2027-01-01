@@ -43,6 +43,7 @@ import {
 } from '../utils/boardLogic';
 import { generateCutoutStickerDataUrl, getCachedCutoutDataUrl } from '../utils/cutout';
 import { searchPinPhoto } from '../utils/imageSearch';
+import { DatePicker } from './DatePicker';
 
 interface GoalEditorPanelProps {
   goals: GoalItem[];
@@ -286,7 +287,7 @@ function SelectedCardInspector({
     >
       {/* Tile kind switcher for Gallery Frame, Mood Wall & Scrapbook */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
           Card look
         </span>
         <div className="inline-flex border border-zinc-950/15 dark:border-zinc-700">
@@ -438,7 +439,7 @@ function SelectedCardInspector({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-400">
             Pin
           </span>
           <div className="flex items-center gap-1.5">
@@ -465,7 +466,7 @@ function SelectedCardInspector({
 
         {goal.style === 'note' && (
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">
               Paper
             </span>
             {(Object.keys(NOTE_TINTS) as NoteTint[]).map((tint) => {
@@ -516,18 +517,43 @@ export function GoalEditorPanel({
   const [formError, setFormError] = useState<string | null>(null);
   const [fetchingIds, setFetchingIds] = useState<Record<string, boolean>>({});
   const [fetchNotes, setFetchNotes] = useState<Record<string, string>>({});
+  const seenPhotosRef = useRef<
+    Record<string, { urls: string[]; titles: string[]; attempt: number }>
+  >({});
 
   const visibleGoals =
     filterBucket === 'all' ? goals : goals.filter((g) => g.bucket === filterBucket);
   const reachedCount = goals.filter((g) => g.reached).length;
   const atLimit = goals.length >= MAX_GOALS;
 
-  const runBrowserImageSearch = async (goalId: string, title: string, style?: CardStyleId) => {
+  const runBrowserImageSearch = async (
+    goalId: string,
+    title: string,
+    style?: CardStyleId,
+    currentImageUrl?: string
+  ) => {
     setFetchingIds((prev) => ({ ...prev, [goalId]: true }));
     setFetchNotes((prev) => ({ ...prev, [goalId]: '' }));
+    const history = seenPhotosRef.current[goalId] || { urls: [], titles: [], attempt: 0 };
+    if (currentImageUrl && !history.urls.includes(currentImageUrl)) {
+      history.urls.push(currentImageUrl);
+    }
+    const nextAttempt = history.attempt;
+    seenPhotosRef.current[goalId] = { ...history, attempt: nextAttempt + 1 };
+
     try {
-      const result = await searchPinPhoto(title, style);
+      const result = await searchPinPhoto(title, {
+        style,
+        excludeUrls: history.urls,
+        excludeTitles: history.titles,
+        attempt: nextAttempt,
+      });
       if (result) {
+        seenPhotosRef.current[goalId] = {
+          urls: [...history.urls, result.objectUrl].slice(-24),
+          titles: [...history.titles, result.sourceTitle].slice(-24),
+          attempt: nextAttempt + 1,
+        };
         onUpdateGoal(goalId, {
           imageUrl: result.objectUrl,
           isEphemeralImage: true,
@@ -535,12 +561,12 @@ export function GoalEditorPanel({
         });
         setFetchNotes((prev) => ({
           ...prev,
-          [goalId]: 'Photo loaded locally in your browser only',
+          [goalId]: `New photo loaded · ${result.sourceTitle.slice(0, 32)}`,
         }));
       } else {
         setFetchNotes((prev) => ({
           ...prev,
-          [goalId]: 'No matching web photo found. Upload your own anytime.',
+          [goalId]: 'No more matching photos found. Upload your own anytime.',
         }));
       }
     } catch {
@@ -669,7 +695,7 @@ export function GoalEditorPanel({
             <div>
               <label
                 htmlFor="new-goal-title"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400"
               >
                 Title or quote
               </label>
@@ -687,21 +713,17 @@ export function GoalEditorPanel({
               />
             </div>
             <div>
-              <label
-                htmlFor="new-goal-date"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
-              >
+              <span className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-400">
                 Target Date
-              </label>
-              <input
-                id="new-goal-date"
-                type="date"
+              </span>
+              <DatePicker
                 value={newDate}
-                onChange={(e) => {
-                  setNewDate(e.target.value);
+                ariaLabel="Target date for new goal"
+                onChange={(nextIso) => {
+                  setNewDate(nextIso);
                   setFormError(null);
                 }}
-                className="w-full border border-zinc-950/20 bg-white px-3 py-2 text-sm text-zinc-950 tabular-nums outline-none focus:border-zinc-950 dark:border-zinc-700 dark:bg-[#141311] dark:text-[#f5f2ec] dark:focus:border-zinc-300"
+                className="w-full"
               />
             </div>
           </div>
@@ -710,7 +732,7 @@ export function GoalEditorPanel({
             <div>
               <label
                 htmlFor="new-goal-bucket"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-400"
               >
                 Category
               </label>
@@ -730,7 +752,7 @@ export function GoalEditorPanel({
             <div>
               <label
                 htmlFor="new-goal-kind"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400"
               >
                 Tile Type
               </label>
@@ -750,7 +772,7 @@ export function GoalEditorPanel({
             <div className="col-span-2 sm:col-span-1">
               <label
                 htmlFor="new-goal-style"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400"
               >
                 Pin Style
               </label>
@@ -896,24 +918,17 @@ export function GoalEditorPanel({
                       className="w-full min-w-0 bg-transparent font-display text-sm font-bold text-zinc-950 outline-none focus:underline dark:text-[#f5f2ec]"
                     />
                     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                      <label
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex max-w-full items-center border border-zinc-950/12 bg-white px-2 py-0.5 font-mono text-[11px] text-zinc-800 transition hover:border-zinc-950/35 dark:border-zinc-700 dark:bg-[#141311] dark:text-zinc-200"
-                        title="Pick target date"
-                      >
-                        <input
-                          type="date"
-                          value={goal.date}
-                          aria-label={`Target date for ${goal.title}`}
-                          onChange={(e) => onUpdateGoal(goal.id, { date: e.target.value })}
-                          className="max-w-[118px] bg-transparent font-mono text-[11px] tabular-nums outline-none"
-                        />
-                      </label>
-                      <span className="font-mono text-[10px] font-medium tabular-nums text-zinc-500 dark:text-zinc-400">
+                      <DatePicker
+                        value={goal.date}
+                        compact
+                        ariaLabel={`Target date for ${goal.title}`}
+                        onChange={(nextIso) => onUpdateGoal(goal.id, { date: nextIso })}
+                      />
+                      <span className="font-mono text-[10px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                         {formatDaysLeftLabel(goal.date)}
                       </span>
                       {goal.isEphemeralImage && (
-                        <span className="font-mono text-[10px] text-zinc-400">temp photo</span>
+                        <span className="font-mono text-[10px] text-sky-600 dark:text-sky-400">temp photo</span>
                       )}
                     </div>
                   </div>
@@ -960,7 +975,9 @@ export function GoalEditorPanel({
                   isFetching={isFetching}
                   note={note}
                   onUpdate={(patch) => onUpdateGoal(goal.id, patch)}
-                  onRunAutoPhoto={() => void runBrowserImageSearch(goal.id, goal.title, goal.style)}
+                  onRunAutoPhoto={() =>
+                    void runBrowserImageSearch(goal.id, goal.title, goal.style, goal.imageUrl)
+                  }
                 />
               )}
             </div>

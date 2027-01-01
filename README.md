@@ -11,15 +11,14 @@ Live app: **[arcboard.archid.tech](https://arcboard.archid.tech/)**
 
 - **4 Board Layouts (switch anytime without losing goals)**
   - **Pinboard** — tactile drafting grid with pushpins, polaroids, boarding passes, race bibs, plaques, and notes
-  - **Scrapbook** — torn paper edges, masking tape strips, tilted polaroids, and cut-paper lettering
+  - **Scrapbook** — multiple journal paper themes (`Vintage Linen`, `Dark Botanical`, `Sunlit Craft`, `Film Contact`, `Air Mail`, `Midnight Zine`) with torn paper edges, masking tape strips, polaroids, and cut-paper lettering
   - **Mood Wall** — edge-to-edge editorial mosaic combining photos, custom reminders, and bold single-word tiles
   - **Gallery Frame** — warm framed wall collage with a serif centerpiece year card and calm word cards
-- **8 Studio Surfaces** — Gallery White, Charcoal Grid, Obsidian Grid, Cutting Mat, Warm Linen, Walnut Cork, Terracotta Grid, and Oxblood Leather
-- **Realistic Card Styles & Auto Photo Search** — Cut-out, Polaroid, Poster, Boarding Pass, Race Bib, Plaque, and Note cards with in-browser subject cutout and auto-fetched web imagery
-- **Free-Roam Phone & Laptop Arrangement** — arrange cards freely around the lock screen clock zone with safe corner padding, resize, rotate, reorder layers, and undo/redo
+- **8 Pinboard Surfaces** — Gallery White, Charcoal Grid, Obsidian Grid, Cutting Mat, Warm Linen, Walnut Cork, Terracotta Grid, and Oxblood Leather
+- **Realistic Card Styles & Artistic Cut-outs** — Die-cut vinyl stickers, Polaroids, Posters, Boarding Passes, Race Bibs, Plaques, and Note cards with in-browser subject cutout and cycling Auto Photo search
+- **Movable Title & Cards** — drag the board title plaque/banner and goal cards freely on both phone and laptop previews while keeping the lock screen clock area clear
 - **Blur Now, Reveal Later** — destructive pixel downscale before applying **Paint Smear**, **Frosted Glass**, or **Pixel** overlays (`1:1`, `4:5`, `9:16`) plus `.ics` calendar reveal reminders
 - **No-Login Saved Pins Vault** — every visit opens a fresh canvas with an unsaved-changes reload warning, while text-only pins persist privately in browser storage (`localStorage` + 1-year cookie backup) so returning users can restore goals anytime
-- **One-Time Dodo Payments Checkout** — Starter access plus one-time unlocks verified server-side via Dodo Payments and signed `HttpOnly` cookies
 
 ---
 
@@ -36,19 +35,10 @@ Live app: **[arcboard.archid.tech](https://arcboard.archid.tech/)**
 
 ---
 
-## Pricing Model
-
-| Tier | Price | Includes |
-| --- | --- | --- |
-| **Starter** | `$0` | Pinboard (`Gallery White` & `Charcoal Grid`), up to **2 HD downloads**, live preview of all 4 layouts & 8 surfaces |
-| **Full Access (2027)** | `$2.99` one-time | Unlocks **all 4 layouts**, **all 8 studio surfaces**, **unlimited exports**, and **Google sign-in sync** so returning buyers keep access permanently |
-
----
-
 ## Tech Stack
 
-- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS 4, Lucide icons, `jspdf`
-- **Backend:** Express (`server.ts`), `tsx` in dev, `dodopayments` SDK, `standardwebhooks`
+- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS 4, Lucide icons, `react-day-picker`, `date-fns`, `jspdf`
+- **Server:** Express (`server.ts`), `tsx` in dev
 - **Testing:** Node built-in test runner (`node:test`) via `tsx --test`
 
 ---
@@ -57,13 +47,12 @@ Live app: **[arcboard.archid.tech](https://arcboard.archid.tech/)**
 
 ```bash
 # 1. Install dependencies
-bun install
-# or: npm install
+npm install
 
 # 2. Copy environment variables
 cp .env.example .env
 
-# 3. Start the dev server (serves Vite + Express API on http://localhost:3000)
+# 3. Start the dev server (http://localhost:3000)
 npm run dev
 ```
 
@@ -84,68 +73,31 @@ npx tsx --test src/utils/*.test.ts
 
 ---
 
-## Dodo Payments Setup
-
-Configure these server-side environment variables in your host's Secrets manager (or local `.env`, never commit real keys):
-
-```env
-APP_URL="https://arcboard.archid.tech"
-DODO_PAYMENTS_API_KEY="your_api_key"
-DODO_PAYMENTS_PRODUCT_ID_BUNDLE="pdt_bundle_299"
-DODO_PAYMENTS_WEBHOOK_KEY="whsec_your_secret"
-DODO_PAYMENTS_ENV="test_mode"                      # switch to "live_mode" for production
-```
-
-### Webhook Endpoint
-
-Point your Dodo Payments webhook to:
-
-```text
-POST https://<your-domain>/api/webhooks/dodo
-```
-
-All webhook payloads are verified using the raw request body via `standardwebhooks`, with bounded in-memory `webhook-id` deduplication.
-
-### API Endpoints
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `GET` | `/api/checkout/config` | Public checkout readiness and plan metadata (never exposes secrets) |
-| `GET` | `/api/entitlement` | Verifies the caller's signed `HttpOnly` cookie or bearer token |
-| `POST` | `/api/entitlement/sync-account` | Verifies a Firebase Auth ID token and automatically restores past Dodo Payments purchases |
-| `POST` | `/api/checkout/dodo` | Creates a Dodo Payments checkout session (`$2.99` one-time) |
-| `GET` | `/api/checkout/verify?payment_id=...` | Verifies a completed payment on return and issues a signed cookie |
-| `POST` | `/api/license/restore` | Restores a previous purchase using receipt email + Payment ID |
-| `POST` | `/api/webhooks/dodo` | Verifies incoming Standard Webhooks events from Dodo Payments |
-
----
-
 ## Privacy
 
 - User-uploaded photos stay inside your browser storage on your device.
 - Auto-fetched web images load in browser memory only and clear on refresh.
 - The **Saved Pins Vault** stores text-only goal pins locally (`localStorage` + 1-year cookie backup).
-- Payment keys, webhook secrets, and product IDs stay strictly on the server.
 
 ---
 
 ## Project Structure
 
 ```text
-├── server.ts                  # Express + Vite middleware + Dodo Payments routes
+├── server.ts                  # Express + Vite middleware
 ├── index.html                 # Metadata, Open Graph / X Card tags, favicons
 ├── metadata.json              # App name and description
 ├── public/                    # Static icons, manifest, and assets
 └── src/
-    ├── App.tsx                # Main landing page, header, hero, studio, pricing & FAQ
-    ├── types.ts               # Core board, goal, layout, and surface types
-    ├── data/                  # Presets and starter templates
-    ├── components/            # BoardCanvas, PaywallModal, PricingSection, NewYearTicker, etc.
-    └── utils/                 # Canvas/PDF/blur exporters, cutouts, layout engine, entitlement & tests
+    ├── App.tsx                # Main landing page, header, hero, studio & FAQ
+    ├── types.ts               # Core board, goal, layout, scrapbook & surface types
+    ├── data/                  # Presets, scrapbook themes & starter templates
+    ├── components/            # BoardCanvas, DatePicker, GoalEditorPanel, NewYearTicker, etc.
+    └── utils/                 # Canvas/PDF/blur exporters, cutouts, layout engine & tests
 ```
 
 ---
 
 ## Author
 
-Developed by **Ujjwal Subedi** — [@Ujjwal733417](https://x.com/Ujjwal733417)
+Developed & Designed by **Ujjwal Subedi** — [@Ujjwal733417](https://x.com/Ujjwal733417)
