@@ -713,6 +713,11 @@ export function BoardCanvas({
     const isFilm = sbTheme.id === 'film_contact';
     const isAirMail = sbTheme.id === 'air_mail';
     const isZine = sbTheme.id === 'midnight_zine';
+    const isPassport = sbTheme.id === 'passport_navy' || sbTheme.id === 'night_train';
+    const isTokyo = sbTheme.id === 'tokyo_transit';
+    const isMed = sbTheme.id === 'mediterranean_tile';
+    const isDesert = sbTheme.id === 'desert_postcard';
+    const isNordic = sbTheme.id === 'nordic_journal';
 
     return (
       <>
@@ -761,6 +766,65 @@ export function BoardCanvas({
               backgroundImage:
                 'repeating-linear-gradient(-45deg, rgba(185,58,50,0.22) 0px, rgba(185,58,50,0.22) 8px, transparent 8px, transparent 16px, rgba(36,74,122,0.22) 16px, rgba(36,74,122,0.22) 24px, transparent 24px, transparent 32px)',
             }}
+          />
+        )}
+
+        {/* Embossed gold double-hairline frame for Passport Navy & Night Train */}
+        {isPassport && (
+          <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-[2.6%] z-0 rounded-[4px] border"
+              style={{ borderColor: 'rgba(217, 164, 65, 0.38)' }}
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-[3.8%] z-0 rounded-[2px] border border-dashed"
+              style={{ borderColor: 'rgba(217, 164, 65, 0.24)' }}
+            />
+          </>
+        )}
+
+        {/* Minimal vermilion transit rule lines for Tokyo Transit */}
+        {isTokyo && (
+          <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-[4%] top-[2.8%] z-0 border-t-2"
+              style={{ borderColor: 'rgba(185, 28, 28, 0.38)' }}
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-[4%] bottom-[2.8%] z-0 border-b border-dashed"
+              style={{ borderColor: 'rgba(185, 28, 28, 0.42)' }}
+            />
+          </>
+        )}
+
+        {/* Aegean cobalt inset frame for Mediterranean */}
+        {isMed && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[2.8%] z-0 border"
+            style={{ borderColor: 'rgba(29, 78, 137, 0.34)' }}
+          />
+        )}
+
+        {/* Vintage postcard dashed edge rule for Desert Postcard */}
+        {isDesert && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[3.2%] z-0 border border-dashed"
+            style={{ borderColor: 'rgba(154, 52, 18, 0.32)' }}
+          />
+        )}
+
+        {/* Minimal slate hairline frame for Nordic Journal */}
+        {isNordic && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[3%] z-0 border"
+            style={{ borderColor: 'rgba(51, 65, 85, 0.22)' }}
           />
         )}
 

@@ -161,12 +161,17 @@ export function OnboardingWizard({
       className="w-full scroll-mt-16 border-y border-zinc-950/12 bg-white dark:border-zinc-800 dark:bg-[#161513]"
     >
       <div className="grid w-full border-b border-zinc-950/10 dark:border-zinc-800 lg:grid-cols-12">
-        <div className="flex items-start justify-between border-b border-zinc-950/10 px-5 py-7 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-9 xl:px-16">
-          <span className="font-mono text-xs font-semibold tracking-[0.14em] text-amber-700 tabular-nums dark:text-amber-400">
-            01 / 02
-          </span>
-          <span className="font-mono text-xs font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
-            {selectedIds.length} picked
+        <div className="flex flex-col gap-1.5 border-b border-zinc-950/10 px-5 py-7 dark:border-zinc-800 sm:px-8 lg:col-span-3 lg:border-b-0 lg:border-r lg:px-12 lg:py-9 xl:px-16">
+          <div className="flex items-center justify-between gap-3">
+            <span className="whitespace-nowrap font-mono text-xs font-semibold tracking-[0.14em] text-amber-700 tabular-nums dark:text-amber-400">
+              01 / QUICK START
+            </span>
+            <span className="whitespace-nowrap font-mono text-xs font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+              {selectedIds.length} picked
+            </span>
+          </div>
+          <span className="whitespace-nowrap font-mono text-[11px] font-medium text-zinc-500 tabular-nums dark:text-zinc-400">
+            Step {step} of 2
           </span>
         </div>
 
@@ -363,7 +368,7 @@ export function OnboardingWizard({
 
           <div className="grid border-b border-zinc-950/10 dark:border-zinc-800 lg:grid-cols-12">
             {pickedStyle === 'scrapbook' ? (
-              <div className="grid grid-cols-2 divide-x divide-y divide-zinc-950/10 dark:divide-zinc-800 sm:grid-cols-3 lg:col-span-8 lg:border-r lg:border-zinc-950/10 dark:lg:border-zinc-800">
+              <div className="grid grid-cols-2 divide-x divide-y divide-zinc-950/10 dark:divide-zinc-800 sm:grid-cols-3 xl:grid-cols-4 lg:col-span-8 lg:border-r lg:border-zinc-950/10 dark:lg:border-zinc-800">
                 {SCRAPBOOK_THEMES.map((t) => {
                   const active = pickedScrapbookTheme === t.id;
                   return (

@@ -72,23 +72,34 @@ export function ShowcaseSection({ onUseTemplate }: ShowcaseSectionProps) {
           </div>
 
           <div className="no-scrollbar flex w-full max-w-full shrink-0 items-center overflow-x-auto border border-zinc-950/15 dark:border-zinc-700 sm:inline-flex sm:w-auto xl:self-auto">
-            {FILTERS.map((item, idx) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setFilter(item.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3.5 py-2 text-xs font-semibold transition ${
-                  idx !== 0 ? 'border-l border-zinc-950/12 dark:border-zinc-700' : ''
-                } ${
-                  filter === item.id
-                    ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
-                    : 'bg-white text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:bg-[#1e1c19] dark:text-zinc-300 dark:hover:bg-[#2a2723] dark:hover:text-white'
-                }`}
-              >
-                <FilterIcon id={item.id} />
-                <span>{item.label}</span>
-              </button>
-            ))}
+            {FILTERS.map((item, idx) => {
+              const count =
+                item.id === 'travel'
+                  ? SHOWCASE_TEMPLATES.filter((t) => t.bucket === 'travel').length
+                  : null;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setFilter(item.id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3.5 py-2 text-xs font-semibold transition ${
+                    idx !== 0 ? 'border-l border-zinc-950/12 dark:border-zinc-700' : ''
+                  } ${
+                    filter === item.id
+                      ? 'bg-zinc-950 text-white dark:bg-[#f5f2ec] dark:text-[#141311]'
+                      : 'bg-white text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:bg-[#1e1c19] dark:text-zinc-300 dark:hover:bg-[#2a2723] dark:hover:text-white'
+                  }`}
+                >
+                  <FilterIcon id={item.id} />
+                  <span>{item.label}</span>
+                  {count !== null && (
+                    <span className="font-mono text-[11px] opacity-65 tabular-nums">
+                      ({count})
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -130,7 +141,7 @@ export function ShowcaseSection({ onUseTemplate }: ShowcaseSectionProps) {
                 <div className="flex items-baseline justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span className="font-mono text-xs font-semibold text-amber-700 tabular-nums dark:text-amber-400">
-                      0{idx + 1}
+                      {String(idx + 1).padStart(2, '0')}
                     </span>
                     <h3 className="truncate font-display text-lg font-extrabold tracking-tight text-zinc-950 dark:text-[#f5f2ec]">
                       {tpl.title}

@@ -201,6 +201,62 @@ html.dark .click-burst-ring {
   background-size: 10px 10px, 100% 100%;
 }
 
+.scrapbook-mediterranean_tile {
+  background-color: #f4f1ea;
+  background-image:
+    radial-gradient(60% 45% at 85% 15%, rgba(29, 78, 137, 0.08) 0%, transparent 64%),
+    linear-gradient(to right, rgba(29, 78, 137, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(29, 78, 137, 0.065) 1px, transparent 1px),
+    linear-gradient(160deg, #faf7f1 0%, #ebe5d8 100%);
+  background-size: 100% 100%, 26px 26px, 26px 26px, 100% 100%;
+}
+
+.scrapbook-tokyo_transit {
+  background-color: #f3eee4;
+  background-image:
+    radial-gradient(rgba(185, 28, 28, 0.045) 1px, transparent 1px),
+    linear-gradient(to right, rgba(38, 35, 32, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(38, 35, 32, 0.05) 1px, transparent 1px),
+    linear-gradient(155deg, #f8f4ec 0%, #e9e2d4 100%);
+  background-size: 18px 18px, 32px 32px, 32px 32px, 100% 100%;
+}
+
+.scrapbook-passport_navy {
+  background-color: #162235;
+  background-image:
+    radial-gradient(65% 50% at 22% 18%, rgba(217, 164, 65, 0.11) 0%, transparent 65%),
+    radial-gradient(rgba(255, 250, 235, 0.04) 1px, transparent 1px),
+    linear-gradient(155deg, #1d2d45 0%, #142031 56%, #0d1624 100%);
+  background-size: 100% 100%, 14px 14px, 100% 100%;
+}
+
+.scrapbook-desert_postcard {
+  background-color: #e6d0b6;
+  background-image:
+    radial-gradient(60% 45% at 78% 20%, rgba(180, 92, 52, 0.14) 0%, transparent 66%),
+    radial-gradient(rgba(120, 66, 36, 0.075) 1px, transparent 1px),
+    linear-gradient(155deg, #efe0cc 0%, #e2c7a8 58%, #d2ae86 100%);
+  background-size: 100% 100%, 15px 15px, 100% 100%;
+}
+
+.scrapbook-nordic_journal {
+  background-color: #dfe4e8;
+  background-image:
+    radial-gradient(58% 45% at 18% 15%, rgba(255, 255, 255, 0.45) 0%, transparent 68%),
+    radial-gradient(rgba(51, 65, 85, 0.065) 1px, transparent 1px),
+    linear-gradient(160deg, #e8edf0 0%, #d5dce1 100%);
+  background-size: 100% 100%, 16px 16px, 100% 100%;
+}
+
+.scrapbook-night_train {
+  background-color: #181a2c;
+  background-image:
+    radial-gradient(60% 42% at 50% 12%, rgba(217, 155, 67, 0.13) 0%, transparent 65%),
+    linear-gradient(90deg, rgba(255, 248, 224, 0.045) 1px, transparent 1px),
+    linear-gradient(165deg, #21243c 0%, #151728 58%, #0e101c 100%);
+  background-size: 100% 100%, 42px 42px, 100% 100%;
+}
+
 .torn-edge {
   clip-path: polygon(
     0% 2.2%, 6% 0%, 14% 3%, 22% 0.8%, 31% 2.8%, 40% 0.2%, 49% 2.4%, 58% 0.4%, 67% 3%, 76% 0.8%, 85% 2.4%, 93% 0%, 100% 2.6%,

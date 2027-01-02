@@ -671,7 +671,8 @@ function drawReachedStamp(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  fontSize: number
+  fontSize: number,
+  stampInk = '#065f46'
 ) {
   ctx.save();
   ctx.translate(x, y);
@@ -687,13 +688,13 @@ function drawReachedStamp(
   ctx.fillStyle = 'rgba(250, 248, 242, 0.94)';
   drawRoundedRect(ctx, -bw / 2, -bh / 2, bw, bh, 4);
   ctx.fill();
-  ctx.strokeStyle = '#065f46';
+  ctx.strokeStyle = stampInk;
   ctx.lineWidth = Math.max(1.5, fontSize * 0.14);
   ctx.stroke();
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#064e3b';
+  ctx.fillStyle = stampInk;
   ctx.fillText(text, 0, 1);
   ctx.restore();
 }
@@ -1038,6 +1039,60 @@ function drawScrapbookBoard(
     drawEdgeStripes(height - stripeH);
   }
 
+  // Passport Navy & Night Train gold double-hairline frame
+  if (sb.id === 'passport_navy' || sb.id === 'night_train') {
+    const pad1 = Math.round(Math.min(width, height) * 0.026);
+    const pad2 = Math.round(Math.min(width, height) * 0.038);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(217, 164, 65, 0.38)';
+    ctx.lineWidth = Math.max(2, Math.round(Math.min(width, height) * 0.002));
+    drawRoundedRect(ctx, pad1, pad1, width - pad1 * 2, height - pad1 * 2, 10);
+    ctx.stroke();
+    ctx.setLineDash([12, 8]);
+    ctx.strokeStyle = 'rgba(217, 164, 65, 0.24)';
+    ctx.strokeRect(pad2, pad2, width - pad2 * 2, height - pad2 * 2);
+    ctx.restore();
+  } else if (sb.id === 'tokyo_transit') {
+    const padX = Math.round(width * 0.04);
+    const padY = Math.round(height * 0.028);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(185, 28, 28, 0.38)';
+    ctx.lineWidth = Math.max(3, Math.round(Math.min(width, height) * 0.0025));
+    ctx.beginPath();
+    ctx.moveTo(padX, padY);
+    ctx.lineTo(width - padX, padY);
+    ctx.stroke();
+    ctx.setLineDash([10, 8]);
+    ctx.lineWidth = Math.max(2, Math.round(Math.min(width, height) * 0.0018));
+    ctx.beginPath();
+    ctx.moveTo(padX, height - padY);
+    ctx.lineTo(width - padX, height - padY);
+    ctx.stroke();
+    ctx.restore();
+  } else if (sb.id === 'mediterranean_tile') {
+    const pad = Math.round(Math.min(width, height) * 0.028);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(29, 78, 137, 0.34)';
+    ctx.lineWidth = Math.max(2, Math.round(Math.min(width, height) * 0.0018));
+    ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
+    ctx.restore();
+  } else if (sb.id === 'desert_postcard') {
+    const pad = Math.round(Math.min(width, height) * 0.032);
+    ctx.save();
+    ctx.setLineDash([12, 8]);
+    ctx.strokeStyle = 'rgba(154, 52, 18, 0.32)';
+    ctx.lineWidth = Math.max(2, Math.round(Math.min(width, height) * 0.0018));
+    ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
+    ctx.restore();
+  } else if (sb.id === 'nordic_journal') {
+    const pad = Math.round(Math.min(width, height) * 0.03);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.22)';
+    ctx.lineWidth = Math.max(2, Math.round(Math.min(width, height) * 0.0016));
+    ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
+    ctx.restore();
+  }
+
   // Cut-paper title banner (honors user drag position)
   const yearText = (board.year || '2027').trim().slice(0, 8);
   const titleLabel = (board.showTitle && board.title.trim() ? board.title.trim() : `My ${yearText}`).slice(0, 26);
@@ -1178,7 +1233,7 @@ function drawScrapbookBoard(
     ctx.restore();
 
     if (goal.reached) {
-      drawReachedStamp(ctx, w * 0.26, -h * 0.34, Math.max(13, Math.min(w, h) * 0.08));
+      drawReachedStamp(ctx, w * 0.26, -h * 0.34, Math.max(13, Math.min(w, h) * 0.08), sb.stampInk);
     }
 
     ctx.restore();

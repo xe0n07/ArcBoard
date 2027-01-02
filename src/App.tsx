@@ -1,7 +1,9 @@
 import {
   ArrowDown,
+  ArrowRight,
   Bookmark,
   Check,
+  Compass,
   Download,
   Eye,
   EyeOff,
@@ -84,7 +86,13 @@ const AUTO_DEFAULT_TITLES = new Set([
   'MY YEAR',
   'POSTCARDS 2027',
   'QUIET ARC',
+  'QUIET JOURNAL',
   'AIR MAIL',
+  'MEDITERRANEAN',
+  'JAPAN DIARY',
+  'PASSPORT LOG',
+  'DESERT ROAD',
+  'NORDIC ESCAPE',
 ]);
 
 const DEFAULT_BOARD: BoardState = {
@@ -122,27 +130,35 @@ function templateToBoard(
 const HERO_SHOWCASES: Array<{ id: string; label: string; board: BoardState }> = [
   { id: 'pinboard', label: 'Pinboard', board: DEFAULT_BOARD },
   {
+    id: 'scrapbook-passport',
+    label: 'Scrapbook · Passport Navy',
+    board: templateToBoard('tpl-scrapbook-passport', {
+      title: 'Passport Log',
+      scrapbookTheme: 'passport_navy',
+    }),
+  },
+  {
+    id: 'scrapbook-tokyo',
+    label: 'Scrapbook · Tokyo Transit',
+    board: templateToBoard('tpl-scrapbook-japan', {
+      title: 'Japan Diary',
+      scrapbookTheme: 'tokyo_transit',
+    }),
+  },
+  {
+    id: 'scrapbook-mediterranean',
+    label: 'Scrapbook · Mediterranean',
+    board: templateToBoard('tpl-scrapbook-mediterranean', {
+      title: 'Mediterranean',
+      scrapbookTheme: 'mediterranean_tile',
+    }),
+  },
+  {
     id: 'scrapbook-linen',
     label: 'Scrapbook · Linen',
     board: templateToBoard('tpl-scrapbook-travel', {
       title: 'Travel Diaries',
       scrapbookTheme: 'vintage_linen',
-    }),
-  },
-  {
-    id: 'scrapbook-botanical',
-    label: 'Scrapbook · Botanical',
-    board: templateToBoard('tpl-scrapbook-botanical', {
-      title: 'Quiet Journal',
-      scrapbookTheme: 'dark_botanical',
-    }),
-  },
-  {
-    id: 'scrapbook-airmail',
-    label: 'Scrapbook · Air Mail',
-    board: templateToBoard('tpl-scrapbook-travel', {
-      title: 'Travel Diaries',
-      scrapbookTheme: 'air_mail',
     }),
   },
 ];
@@ -350,16 +366,17 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [isDirty, heroHovered]);
 
-  // Hide the bottom-center floating Open studio button before it ever overlaps section 01/02
+  // Hide the bottom-center floating Open Studio button before it ever overlaps the 3-step guide or section 01
   useEffect(() => {
     const onScroll = () => {
-      const quickBuildEl = document.getElementById('quick-build');
-      if (!quickBuildEl) {
-        setShowFloatingStudioCta(window.scrollY < 320);
+      const targetEl =
+        document.getElementById('how-it-works') || document.getElementById('quick-build');
+      if (!targetEl) {
+        setShowFloatingStudioCta(window.scrollY < 240);
         return;
       }
-      const rect = quickBuildEl.getBoundingClientRect();
-      setShowFloatingStudioCta(rect.top > window.innerHeight * 0.88);
+      const rect = targetEl.getBoundingClientRect();
+      setShowFloatingStudioCta(rect.top > window.innerHeight * 0.96);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -547,6 +564,31 @@ export default function App() {
     showToast(`Loaded "${tpl.title}"`);
   };
 
+  const handleStartTravelDiary = () => {
+    const travelTpl =
+      SHOWCASE_TEMPLATES.find((t) => t.id === 'tpl-scrapbook-passport') ||
+      SHOWCASE_TEMPLATES.find((t) => t.boardStyle === 'scrapbook');
+    if (travelTpl) {
+      commitBoard((prev) => ({
+        ...prev,
+        title: 'Travel Diaries',
+        showTitle: true,
+        titleStyle: 'plate',
+        titlePosition: undefined,
+        boardStyle: 'scrapbook',
+        theme: travelTpl.theme,
+        scrapbookTheme: travelTpl.scrapbookTheme || 'passport_navy',
+        goals: travelTpl.goals,
+      }));
+      setSelectedGoalId(travelTpl.goals[0]?.id || null);
+      void trackEvent('template_load', { theme: travelTpl.theme, detail: 'hero_start_travel_diary' });
+    } else {
+      setBoardStyle('scrapbook');
+    }
+    document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth' });
+    showToast('Travel Diary ready — pick from 12 themes or swap your photos.');
+  };
+
   const handleOnboardingGenerate = (payload: {
     title: string;
     boardStyle: BoardStyleId;
@@ -694,6 +736,9 @@ export default function App() {
           </a>
 
           <nav className="hidden items-center gap-7 md:flex" aria-label="Primary navigation">
+            <a href="#how-it-works" className="nav-draft-link whitespace-nowrap text-sm font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
+              How it works
+            </a>
             <a href="#quick-build" className="nav-draft-link whitespace-nowrap text-sm font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-[#f5f2ec]">
               Quick build
             </a>
@@ -752,7 +797,7 @@ export default function App() {
               </h1>
 
               <p className="mt-5 max-w-xl text-base leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-lg">
-                Turn your goals into calm pinboards, gallery frames, mood walls, and scrapbooks for your phone and laptop.
+                Build your 2027 vision board or tactile travel diary scrapbook in under a minute — ready for your phone, laptop, and print.
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-2.5">
@@ -761,22 +806,36 @@ export default function App() {
                   className="inline-flex items-center gap-2 whitespace-nowrap bg-zinc-950 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-black/15 transition hover:-translate-y-0.5 hover:bg-zinc-800 dark:bg-[#f5f2ec] dark:text-[#141311] dark:hover:bg-white"
                 >
                   <Sparkles className="sparkle-icon-loop h-4 w-4" />
-                  <span>Build in 2 steps</span>
+                  <span>Create Your Board</span>
                 </a>
                 <button
                   type="button"
-                  onClick={() => openShareModal('blur')}
-                  className="inline-flex items-center gap-2 whitespace-nowrap border border-zinc-950/20 bg-white/85 px-5 py-3.5 text-sm font-semibold text-zinc-900 transition hover:border-zinc-950 hover:bg-white dark:border-zinc-700 dark:bg-[#1e1c19] dark:text-[#f5f2ec] dark:hover:border-[#f5f2ec]"
+                  onClick={handleStartTravelDiary}
+                  className="inline-flex items-center gap-2 whitespace-nowrap border border-zinc-950/25 bg-white/90 px-5 py-3.5 text-sm font-semibold text-zinc-950 transition hover:-translate-y-0.5 hover:border-zinc-950 hover:bg-white dark:border-zinc-600 dark:bg-[#1e1c19] dark:text-[#f5f2ec] dark:hover:border-[#f5f2ec]"
                 >
-                  <Share2 className="share-icon-bounce h-4 w-4 text-current" />
-                  <span>Share blurred</span>
+                  <Compass className="h-4 w-4 text-current" />
+                  <span>Start Travel Diary</span>
                 </button>
               </div>
 
-              <BlurredPreviewTeaser
-                board={board}
-                onOpenBlurModal={() => openShareModal('blur')}
-              />
+              <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">
+                <span>No sign-up needed · Exports in full HD</span>
+                <button
+                  type="button"
+                  onClick={() => openShareModal('blur')}
+                  className="inline-flex items-center gap-1.5 font-semibold text-zinc-900 underline decoration-zinc-400 underline-offset-4 transition hover:decoration-zinc-950 dark:text-white dark:decoration-zinc-500 dark:hover:decoration-white"
+                >
+                  <Share2 className="share-icon-bounce h-3.5 w-3.5 text-current" />
+                  <span>Share blurred teaser</span>
+                </button>
+              </div>
+
+              <div className="mt-5">
+                <BlurredPreviewTeaser
+                  board={board}
+                  onOpenBlurModal={() => openShareModal('blur')}
+                />
+              </div>
 
               {/* Board style switcher in hero */}
               <div className="enter-rise-delay-1 mt-9">
@@ -968,6 +1027,85 @@ export default function App() {
                 </span>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* Quick 3-Step Guide for first-time visitors */}
+        <section
+          id="how-it-works"
+          aria-label="How ArcBoard works in 3 steps"
+          className="w-full scroll-mt-16 border-t border-zinc-950/12 bg-[#fafaf8] dark:border-zinc-800 dark:bg-[#141311]"
+        >
+          <div className="grid w-full divide-y divide-zinc-950/10 dark:divide-zinc-800 md:grid-cols-3 md:divide-x md:divide-y-0">
+            <a
+              href="#quick-build"
+              className="group flex flex-col justify-between gap-4 px-5 py-6 transition hover:bg-white dark:hover:bg-[#1a1816] sm:px-8 lg:px-10 xl:px-16"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-semibold tracking-[0.14em] text-amber-700 tabular-nums dark:text-amber-400">
+                    STEP 01
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-zinc-400 transition-transform group-hover:translate-x-1 group-hover:text-zinc-950 dark:group-hover:text-white" />
+                </div>
+                <h2 className="mt-2 font-display text-lg font-extrabold tracking-tight text-zinc-950 dark:text-[#f5f2ec]">
+                  Choose your canvas
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  Start with a 2027 Vision Board or jump into one of 12 tactile Travel Diary themes.
+                </p>
+              </div>
+              <span className="font-mono text-xs font-semibold text-zinc-900 underline decoration-zinc-400 underline-offset-4 group-hover:decoration-zinc-950 dark:text-[#f5f2ec] dark:decoration-zinc-600 dark:group-hover:decoration-white">
+                Pick goals &amp; style
+              </span>
+            </a>
+
+            <a
+              href="#studio"
+              className="group flex flex-col justify-between gap-4 px-5 py-6 transition hover:bg-white dark:hover:bg-[#1a1816] sm:px-8 lg:px-10 xl:px-16"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-semibold tracking-[0.14em] text-sky-700 tabular-nums dark:text-sky-400">
+                    STEP 02
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-zinc-400 transition-transform group-hover:translate-x-1 group-hover:text-zinc-950 dark:group-hover:text-white" />
+                </div>
+                <h2 className="mt-2 font-display text-lg font-extrabold tracking-tight text-zinc-950 dark:text-[#f5f2ec]">
+                  Pin goals &amp; memories
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  Upload photos or auto-fetch scenes, pick target dates, drag pins anywhere, and stamp past trips Reached.
+                </p>
+              </div>
+              <span className="font-mono text-xs font-semibold text-zinc-900 underline decoration-zinc-400 underline-offset-4 group-hover:decoration-zinc-950 dark:text-[#f5f2ec] dark:decoration-zinc-600 dark:group-hover:decoration-white">
+                Open the studio
+              </span>
+            </a>
+
+            <button
+              type="button"
+              onClick={() => openShareModal('blur')}
+              className="group flex flex-col justify-between gap-4 px-5 py-6 text-left transition hover:bg-white dark:hover:bg-[#1a1816] sm:px-8 lg:px-10 xl:px-16"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-semibold tracking-[0.14em] text-teal-700 tabular-nums dark:text-teal-400">
+                    STEP 03
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-zinc-400 transition-transform group-hover:translate-x-1 group-hover:text-zinc-950 dark:group-hover:text-white" />
+                </div>
+                <h2 className="mt-2 font-display text-lg font-extrabold tracking-tight text-zinc-950 dark:text-[#f5f2ec]">
+                  Download &amp; reveal
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  Export crisp Portrait, Landscape, Print PDF, or a privacy-blurred teaser for your Dec 31 reveal.
+                </p>
+              </div>
+              <span className="font-mono text-xs font-semibold text-zinc-900 underline decoration-zinc-400 underline-offset-4 group-hover:decoration-zinc-950 dark:text-[#f5f2ec] dark:decoration-zinc-600 dark:group-hover:decoration-white">
+                Preview blurred teaser
+              </span>
+            </button>
           </div>
         </section>
 
@@ -1266,16 +1404,18 @@ export default function App() {
                 </div>
               )}
 
-              {/* Ruled 3x2 scrapbook theme strip */}
+              {/* Ruled 4x3 / 3x4 scrapbook theme strip */}
               {board.boardStyle === 'scrapbook' && (
                 <div className="border-b border-zinc-950/10 bg-white dark:border-zinc-800 dark:bg-[#1a1816]">
                   <div className="flex items-center justify-between border-b border-zinc-950/10 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] dark:border-zinc-800 sm:px-6">
-                    <span className="text-teal-600 dark:text-teal-300">Scrapbook themes</span>
+                    <span className="text-teal-600 dark:text-teal-300">
+                      Travel Diaries &amp; Scrapbook themes · {SCRAPBOOK_THEMES.length}
+                    </span>
                     <span className="font-mono text-zinc-700 dark:text-zinc-200">
                       {activeScrapbookTheme.label}
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 divide-x divide-y divide-zinc-950/10 dark:divide-zinc-800 sm:grid-cols-3">
+                  <div className="grid grid-cols-2 divide-x divide-y divide-zinc-950/10 dark:divide-zinc-800 sm:grid-cols-3 xl:grid-cols-4">
                     {SCRAPBOOK_THEMES.map((st) => {
                       const active = (board.scrapbookTheme || 'vintage_linen') === st.id;
                       return (

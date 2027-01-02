@@ -20,7 +20,13 @@ export type ScrapbookThemeId =
   | 'sunlit_craft'
   | 'film_contact'
   | 'air_mail'
-  | 'midnight_zine';
+  | 'midnight_zine'
+  | 'mediterranean_tile'
+  | 'tokyo_transit'
+  | 'passport_navy'
+  | 'desert_postcard'
+  | 'nordic_journal'
+  | 'night_train';
 
 export type CardStyleId =
   | 'cutout'
